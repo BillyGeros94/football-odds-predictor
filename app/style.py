@@ -4,7 +4,8 @@ import streamlit as st
 LEAGUES = {"E0": "Premier League", "E1": "Championship"}
 
 # One colour per series, used in every chart so the same thing always looks the same: the model in ink, the
-# rest in a fixed order of accents. set_theme() fills it for the viewer's light or dark theme on every run.
+# rest in a fixed order of accents. Charts are always drawn with the light colours; chart_css() swaps each for its
+# dark partner in the browser when the theme is dark (the device's, or Dark chosen in Streamlit's menu), at once.
 THEMES = {
     "light": {"Model": "#0b0b0b", "Market pre-match": "#eb6834", "Market closing": "#1baf7a",
               "Premier League": "#2a78d6", "Championship": "#eb6834", "Rule": "#c3c2b7", "Muted": "#a3a29c"},
@@ -14,8 +15,15 @@ THEMES = {
 COLOURS = dict(THEMES["light"])
 
 
-def set_theme(mode):
-    COLOURS.update(THEMES[mode])
+def chart_css() -> str:
+    """CSS that gives the charts their dark colours in the dark theme. Streamlit draws Altair charts as SVG, with each
+    colour in a fill or stroke attribute; light-dark() picks by the theme the page shows, so no rerun is needed."""
+    pairs = {THEMES["light"][k].lower(): THEMES["dark"][k] for k in THEMES["light"]}
+    rules = []
+    for light, dark in pairs.items():
+        for prop in ("fill", "stroke"):
+            rules.append(f'[data-testid="stVegaLiteChart"] [{prop}="{light}" i] {{ {prop}: light-dark({light}, {dark}); }}')
+    return "\n".join(rules)
 
 
 def league_filter(key):
