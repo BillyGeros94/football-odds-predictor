@@ -1,0 +1,6 @@
+match_date,league,home_team,away_team,model,prob_home,prob_draw,prob_away,created_at,odds_home,odds_draw,odds_away,results_up_to
+2026-11-24,E1,Wolves,Derby,average,0.7221,0.1727,0.1053,2026-11-24 17:55:53 UTC,1.38,5.79,9.5,2026-11-22
+2026-11-25,E1,Bolton,West Brom,average,0.2844,0.2471,0.4686,2026-11-24 17:55:53 UTC,3.52,4.05,2.13,2026-11-22
+2026-11-25,E1,Burnley,Birmingham,average,0.4745,0.2611,0.2644,2026-11-24 17:55:53 UTC,2.11,3.83,3.78,2026-11-22
+2026-11-25,E1,Stoke,Millwall,average,0.4524,0.2777,0.2699,2026-11-24 17:55:53 UTC,2.21,3.6,3.71,2026-11-22
+2026-11-25,E1,Watford,Blackburn,average,0.3706,0.2854,0.3441,2026-11-24 17:55:53 UTC,2.7,3.5,2.91,2026-11-22
