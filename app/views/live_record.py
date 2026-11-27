@@ -5,7 +5,7 @@ import streamlit as st
 
 import data
 import ui
-from style import COLOURS
+from style import COLOURS, crest, crest_column
 
 ui.page_head("Live record · Since November 2026", "Predictions made before kick-off,",
              "scored against the market.",
@@ -67,14 +67,17 @@ matches["closer"] = ["Model" if m > k else "Market" for m, k in zip(model_on_act
 
 top = matches.nlargest(10, "disagreement").copy()
 top["match"] = top["home"] + " v " + top["away"]
+top["home_crest"] = top["home"].map(crest)
+top["away_crest"] = top["away"].map(crest)
 for source in ["model", "pre"]:
     top[source] = (top[[f"{source}_home", f"{source}_draw", f"{source}_away"]] * 100).round().astype(int) \
         .astype(str).agg(" / ".join, axis=1)
 st.dataframe(
-    top[["match_date", "match", "model", "pre", "result", "disagreement", "closer"]],
+    top[["match_date", "home_crest", "away_crest", "match", "model", "pre", "result", "disagreement", "closer"]],
     hide_index=True, width="stretch",
     column_config={
         "match_date": st.column_config.DateColumn("Date", format="D MMM"),
+        "home_crest": crest_column(), "away_crest": crest_column(),
         "match": "Match",
         "model": "Model H / D / A %",
         "pre": "Market H / D / A %",
@@ -91,16 +94,20 @@ st.caption(f"Across all {len(matches)} scored matches, the model gave the actual
 st.subheader("Recent scored matches")
 recent = matches.sort_values("match_date", ascending=False).head(20).copy()
 recent["match"] = recent["home"] + " v " + recent["away"]
+recent["home_crest"] = recent["home"].map(crest)
+recent["away_crest"] = recent["away"].map(crest)
 favourite = recent[["model_home", "model_draw", "model_away"]].to_numpy().argmax(axis=1)
 recent["favourite"] = [["Home", "Draw", "Away"][i] for i in favourite]
 recent["hit"] = recent["favourite"].str[0] == recent["result"]
 for o in outcomes:
     recent[f"model_{o}"] = recent[f"model_{o}"] * 100
 st.dataframe(
-    recent[["match_date", "match", "model_home", "model_draw", "model_away", "result", "hit"]],
+    recent[["match_date", "home_crest", "away_crest", "match", "model_home", "model_draw", "model_away",
+            "result", "hit"]],
     hide_index=True, width="stretch",
     column_config={
         "match_date": st.column_config.DateColumn("Date", format="D MMM"),
+        "home_crest": crest_column(), "away_crest": crest_column(),
         "match": "Match",
         "model_home": st.column_config.NumberColumn("Home %", format="%.0f"),
         "model_draw": st.column_config.NumberColumn("Draw %", format="%.0f"),

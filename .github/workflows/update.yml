@@ -102,22 +102,31 @@ jobs:
       - name: Predict upcoming fixtures
         run: python -m src.predict
 
+      # A team new to the database (usually promoted) gets its crest link here; teams
+      # that already have one are skipped, so most runs make no requests at all.
+      # A failure here must never stop predictions being published.
+      - name: Find crests for new teams
+        continue-on-error: true
+        run: python -m src.logos
+
       - name: Set up git for the bot's commits
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      # Commit this run's predictions, so git's public history timestamps them.
+      # Commit this run's predictions, so git's public history timestamps them, and any
+      # new crest links (the app redeploys on push and shows them).
       # pull --rebase first, in case someone pushed to main while this run was going.
       - name: Publish new predictions
         run: |
-          if [ ! -d predictions ]; then
-            echo "No new predictions to publish"
-            exit 0
-          fi
-          git add predictions
+          if [ -d predictions ]; then git add predictions; fi
+          git add app/logos.csv
           if git diff --cached --quiet; then
             echo "No new predictions to publish"
+          elif git diff --cached --quiet -- predictions; then
+            git commit -m "Add crests for new teams"
+            git pull --rebase
+            git push
           else
             git commit -m "Predictions made $(date -u +'%Y-%m-%d %H:%M') UTC"
             git pull --rebase

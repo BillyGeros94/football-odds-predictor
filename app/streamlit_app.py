@@ -55,7 +55,7 @@ EXTRA_CSS = """
 """
 
 nav = st.navigation(pages, position="hidden")
-ui.apply(width="1180px", extra=EXTRA_CSS + style.chart_css())
+ui.apply(width="1180px", extra=EXTRA_CSS + style.LOGO_CSS + style.chart_css())
 right = ui.top_bar(BRAND, GLYPH, widths=(2.2, 5))
 with right.container(key="nav", horizontal=True):         # wide screens: the pages in a row
     for page in pages:
@@ -72,5 +72,5 @@ last_simulation, latest_result = data.freshness()
 # Simulations only run when new results arrive, so their date is not the last workflow run
 ui.foot(f"Results to {latest_result:%a %d %b %Y}"
         + (f" · Season simulation {last_simulation:%a %d %b %Y}" if last_simulation is not None else "")
-        + " · Data: football-data.co.uk · "
+        + " · Data: football-data.co.uk · Crests: TheSportsDB · "
         '<a href="https://github.com/BillyGeros94/football-odds-predictor">Method and code ↗</a>')

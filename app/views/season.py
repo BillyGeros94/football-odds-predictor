@@ -4,7 +4,7 @@ import streamlit as st
 
 import data
 import ui
-from style import COLOURS, LEAGUES, percent
+from style import COLOURS, LEAGUES, crest, crest_column, league_head, percent
 from src.simulate import N_SIMS
 
 ui.page_head(f"Season predictions · {N_SIMS:,} simulations", "The rest of the season,",
@@ -33,18 +33,20 @@ COLUMNS = {
 
 for tab, (code, name) in zip(tabs, LEAGUES.items()):
     with tab:
+        st.markdown(league_head(code), unsafe_allow_html=True)
         table = latest[latest["league"] == code].sort_values("expected_points", ascending=False)
         if table.empty:
             st.info(f"{name} not simulated in this run, usually because not every team has played yet.")
             continue
         table = table.copy()
+        table["crest"] = table["team"].map(crest)
         for column in COLUMNS[code]:
             table[column] = table[column] * 100
         st.dataframe(
-            table[["team", "played", "points", "expected_points", *COLUMNS[code]]],
+            table[["crest", "team", "played", "points", "expected_points", *COLUMNS[code]]],
             hide_index=True, width="stretch", height=35 * len(table) + 38,
             column_config={
-                "team": "Team", "played": "Played", "points": "Points",
+                "crest": crest_column(), "team": "Team", "played": "Played", "points": "Points",
                 "expected_points": st.column_config.NumberColumn("Expected points", format="%.1f"),
                 **COLUMNS[code],
             },

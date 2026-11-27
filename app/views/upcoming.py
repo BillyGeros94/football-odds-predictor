@@ -4,7 +4,7 @@ import streamlit as st
 
 import data
 import ui
-from style import COLOURS, LEAGUES, league_filter, odds, percent
+from style import COLOURS, LEAGUES, crest, crest_column, fixture_html, league_filter, league_logo, odds, percent
 
 ui.page_head("Premier League · Championship · Next fixtures", "Every upcoming match,", "priced by the model.",
              "Win, draw and loss probabilities from an average of logistic regression and gradient boosting, "
@@ -36,20 +36,26 @@ if matches.empty:
 # ---- Predictions table ----
 leagues = league_filter("upcoming_league")
 shown = matches[matches["league"].isin(leagues)].copy()
+shown["league_logo"] = shown["league"].map(league_logo)
 shown["league"] = shown["league"].map(LEAGUES)
+shown["home_crest"] = shown["home"].map(crest)
+shown["away_crest"] = shown["away"].map(crest)
 for outcome in ["home", "draw", "away"]:
     shown[f"odds_{outcome}"] = 1 / shown[f"prob_{outcome}"]
     shown[f"prob_{outcome}"] = shown[f"prob_{outcome}"] * 100
 
 st.dataframe(
-    shown[["match_date", "league", "home", "away", "prob_home", "prob_draw", "prob_away",
-           "odds_home", "odds_draw", "odds_away"]],
+    shown[["match_date", "league_logo", "league", "home_crest", "home", "away_crest", "away",
+           "prob_home", "prob_draw", "prob_away", "odds_home", "odds_draw", "odds_away"]],
     hide_index=True,
     width="stretch",
     column_config={
         "match_date": st.column_config.DateColumn("Date", format="ddd D MMM"),
+        "league_logo": crest_column(),
         "league": "League",
+        "home_crest": crest_column(),
         "home": "Home",
+        "away_crest": crest_column(),
         "away": "Away",
         "prob_home": percent("Home win"),
         "prob_draw": percent("Draw"),
@@ -68,6 +74,9 @@ st.subheader("Why this prediction?")
 labels = [f"{r.home} v {r.away} ({r.match_date:%a %d %b})" for r in shown.itertuples()]
 choice = st.selectbox("Match", labels, label_visibility="collapsed")
 match = shown.iloc[labels.index(choice)]
+st.markdown(fixture_html(match["home"], match["away"],
+                         f"{match['prob_home']:.0f}% · {match['prob_draw']:.0f}% · {match['prob_away']:.0f}%"),
+            unsafe_allow_html=True)
 
 drivers = data.explain(match["home"], match["away"])
 if drivers is None:

@@ -120,6 +120,9 @@ without crowds in 2020/21 and how well calibrated the market is, is explored in
 - **No line-ups, injuries or xG.** The model only knows results, shots on target and ratings.
 - **Data** comes from [football-data.co.uk](https://www.football-data.co.uk) and is not
   included in this repository. This is a personal, non-commercial project.
+- **Crests and league logos** are linked from [TheSportsDB](https://www.thesportsdb.com) and are
+  not stored in this repository; they belong to the clubs and leagues and are shown only to
+  identify them. A newly promoted team gets its crest automatically with its first result.
 
 ## Project structure
 
@@ -144,8 +147,10 @@ without crowds in 2020/21 and how well calibrated the market is, is explored in
 │   ├── final_test.py              the one-time final test
 │   ├── predict.py                 predictions for upcoming fixtures
 │   ├── live_score.py              the live record
-│   └── simulate.py                season simulation: title, promotion and relegation chances
+│   ├── simulate.py                season simulation: title, promotion and relegation chances
+│   └── logos.py                   crest and league logo links (new teams only, unless --all)
 ├── app/                           Streamlit app (5 pages, look in ui.py); run with: streamlit run app/streamlit_app.py
+│   └── logos.csv                  crest and logo links, updated by the workflow when a new team appears
 ├── notebooks/exploration.ipynb    the data behind each modelling choice: home advantage, Elo, shots on target, the market
 ├── results/                       final metrics and calibration charts
 ├── predictions/                   every published prediction, committed by the workflow
@@ -175,4 +180,5 @@ For the workflow, add the same connection string as a repository secret named `D
 
 ## License
 
-Code under the [MIT License](LICENSE). The match data belongs to football-data.co.uk.
+Code under the [MIT License](LICENSE). The match data belongs to football-data.co.uk; crests and
+league logos belong to their clubs and leagues and are served by TheSportsDB.
