@@ -119,6 +119,8 @@ def explain(home, away):
     logistic = model[-1]
     classes = list(logistic.classes_)
     h, a = classes.index("H"), classes.index("A")
+    # Multinomial logistic regression: log(P(H) / P(A)) = (b_H - b_A) + sum of (w_H - w_A) * x.
+    # The intercept gap is the "home advantage" bar; each feature's term is its bar
     weights = logistic.coef_[h] - logistic.coef_[a]
 
     rows = [{"input": "Home advantage",

@@ -23,6 +23,9 @@ def remove_margin(odds):
     dividing each row by its total removes it.
     """
     implied = 1 / odds
+    # Proportional (basic) normalisation: the margin is spread over the outcomes in
+    # proportion to their probability. Methods such as Shin's put more of it on
+    # longshots; the notebook (section 7) shows the result is already well calibrated.
     probs = implied.div(implied.sum(axis=1), axis=0)
 
     return probs

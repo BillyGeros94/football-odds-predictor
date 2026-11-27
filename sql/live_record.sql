@@ -7,6 +7,8 @@ DROP VIEW IF EXISTS live_record;
 
 CREATE OR REPLACE VIEW live_record AS
 WITH p AS (
+    -- The season code from the date: six months back gives the start year, six months
+    -- forward the end year, e.g. 2026-11-28 → '26' || '27' = '2627', 2027-03-01 → '2627'
     SELECT *,
            to_char(match_date - INTERVAL '6 months', 'YY') ||
            to_char(match_date + INTERVAL '6 months', 'YY') AS season

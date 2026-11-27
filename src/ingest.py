@@ -121,6 +121,8 @@ def load_odds(conn, df, team_ids):
                  for match_id, date, home, away in result}
 
     keys = zip(df["Date"], df["home_id"], df["away_id"])
+    # A KeyError here would mean a row with odds but no stored match; load_matches runs
+    # first on the same rows, so every key exists
     df["match_id"] = [match_ids[key] for key in keys]
 
     clean = df.astype(object).where(df.notna(), None)

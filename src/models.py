@@ -49,7 +49,9 @@ def make_boosting(**params):
 def make_models():
     """Return fresh, untrained models as {name: (model, feature columns)}."""
     return {
-        # The baseline ignores its input; elo_diff is passed only because fit() needs a column
+        # The baseline ignores its input; elo_diff is passed only because fit() needs a column.
+        # strategy="prior" predicts the training seasons' home/draw/away shares, pooled over
+        # both leagues, for every match
         "baseline": (DummyClassifier(strategy="prior"), ["elo_diff"]),
         "logistic": (make_logistic(), LOGISTIC_FEATURES),
         "boosting": (make_boosting(), BOOSTING_FEATURES),

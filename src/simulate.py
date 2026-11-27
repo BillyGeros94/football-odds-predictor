@@ -90,7 +90,9 @@ def simulate_league(table, pairs, probs, rng):
     index = {team: i for i, team in enumerate(team_ids)}
     n_teams = len(team_ids)
 
-    # One draw per simulation per match: home win, draw or away win
+    # One draw per simulation per match: home win, draw or away win.
+    # A uniform number u in [0, 1) is cut at the probabilities (columns A, D, H):
+    # u < P(H) is a home win, the next P(D) is a draw, the rest an away win
     draw = rng.random((N_SIMS, len(pairs)))
     home_win = draw < probs[:, 2]
     is_draw = (draw >= probs[:, 2]) & (draw < probs[:, 2] + probs[:, 1])
@@ -106,9 +108,13 @@ def simulate_league(table, pairs, probs, rng):
         away_onehot[j, index[away]] = 1
     final_points = table["points"].to_numpy() + home_points @ home_onehot + away_points @ away_onehot
 
-    # Rank by points, then current goal difference, then at random
+    # Rank by points, then current goal difference, then at random. One number does all
+    # three: points are whole numbers, |gd| / 1,000 stays below 1, and the random part
+    # (below 1 / 1,000,000) only decides teams level on both
     gd = table["gd"].to_numpy()
     sort_key = final_points + gd / 1_000 + rng.random((N_SIMS, n_teams)) / 1_000_000
+    # argsort gives the teams in finishing order; writing 1..n into those slots turns it
+    # around into each team's finishing position, for every simulation at once
     order = np.argsort(-sort_key, axis=1)
     position = np.empty_like(order)
     position[np.arange(N_SIMS)[:, None], order] = np.arange(1, n_teams + 1)

@@ -196,7 +196,9 @@ def export_new_predictions(conn, folder="predictions", leagues=None, results_up_
 
 
 if __name__ == "__main__":
-    # The main model: average of logistic and boosting, trained on every finished match
+    # The main model: average of logistic and boosting, trained on every finished match.
+    # Retrained on every run (a few seconds), so no model file needs storing and the
+    # newest results always count
     train = load_features()
     fixtures = build_features(load_fixtures("data/fixtures/fixtures.csv"))
     if fixtures.empty:

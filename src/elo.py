@@ -53,6 +53,9 @@ def update(home_rating, away_rating, result, k=K, home_adv=HOME_ADVANTAGE,
 def pull_back(team, ratings, last_league, regress):
     """Move a team's rating part of the way towards the average of the league it last played in."""
     league = last_league[team]
+    # Peers are every team whose last match was in this league, including clubs that have
+    # since dropped out of the data (relegated to League One): their frozen ratings still
+    # count towards the average, which keeps it stable from season to season
     peers = [ratings[t] for t in ratings if last_league[t] == league]
     average = sum(peers) / len(peers)
     return ratings[team] - regress * (ratings[team] - average)
@@ -70,7 +73,10 @@ def run_elo(matches, k=K, home_adv=HOME_ADVANTAGE, margin=MARGIN, regress=REGRES
     rows = []
 
     for m in matches.itertuples(index=False):
-        # At a team's first match of a new season, pull its rating back towards average
+        # At a team's first match of a new season, pull its rating back towards average.
+        # Done per team at its own first match (not for everyone on a fixed date), so the
+        # average it moves towards uses its peers' end-of-season ratings. A club returning
+        # after years away is pulled back once, like any other new season.
         if regress:
             for team in (m.home_team_id, m.away_team_id):
                 if team in ratings and last_season[team] != m.season:
