@@ -60,8 +60,8 @@ st.dataframe(
     },
 )
 made = matches["created_at"].max()
-st.caption(f"Latest predictions made {made:%d %b %Y, %H:%M} UTC. Every prediction is made at least 2 hours "
-           "before kick-off and published with a timestamp in the repository's predictions/ folder.")
+st.caption(f"Latest predictions made {made:%d %b %Y, %H:%M} UTC. Every prediction is made before kick-off "
+           "and published with a timestamp in the repository's predictions/ folder.")
 
 # ---- Why this prediction ----
 st.subheader("Why this prediction?")

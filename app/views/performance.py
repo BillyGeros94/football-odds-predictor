@@ -116,8 +116,8 @@ with st.expander("Limitations"):
     st.markdown(
         "- The live comparison favours the market: a prediction can be made up to four days before "
         "kick-off, while closing odds include late team news. Pre-match odds are the fairer comparison.\n"
-        "- Predictions are saved only up to 2 hours before kick-off; games kicking off sooner "
-        "than that when a run happens are not predicted.\n"
+        "- Predictions are saved only before kick-off; a game is missed only if no run happens "
+        "between its fixture appearing and kick-off.\n"
         "- No line-ups, injuries or xG: the model only knows results, shots on target and ratings.\n"
         "- Data from [football-data.co.uk](https://www.football-data.co.uk), used under its terms and not "
         "redistributed in the repository."

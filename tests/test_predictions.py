@@ -1,5 +1,5 @@
 """Tests for saving predictions in src/predict.py: a saved prediction must never be
-overwritten, and nothing may be saved less than 2 hours before kick-off.
+overwritten, and nothing may be saved once a match has kicked off.
 
 The kick-off tests use fixed clock times, so they never depend on when they run.
 The saving tests need the database and run inside a transaction that is rolled
@@ -29,17 +29,22 @@ def test_winter_same_day_far_enough_ahead():
     assert can_still_predict(one_match("2030-11-16", "15:00"), at("2030-11-16 10:00")).all()
 
 
-def test_winter_too_close_to_kick_off():
-    # 15:00 kick-off, run at 13:30 → only 1.5 hours ahead
-    assert not can_still_predict(one_match("2030-11-16", "15:00"), at("2030-11-16 13:30")).any()
+def test_last_minute_is_allowed():
+    # 19:45 kick-off, run at 19:44 → still before kick-off, so it is saved
+    assert can_still_predict(one_match("2030-11-19", "19:45"), at("2030-11-19 19:44")).all()
+
+
+def test_at_kick_off_is_refused():
+    # Run exactly at kick-off → the match has started
+    assert not can_still_predict(one_match("2030-11-16", "15:00"), at("2030-11-16 15:00")).any()
 
 
 def test_summer_time_is_converted():
-    # August: UK is UTC+1, so a 15:00 kick-off is 14:00 UTC. At 12:30 UTC that is
-    # 1.5 hours away (too close); at 11:30 UTC it is 2.5 hours away (fine)
+    # August: UK is UTC+1, so a 15:00 kick-off is 14:00 UTC. At 14:30 UTC it has
+    # started (refused); at 13:59 UTC it has not (saved)
     match = one_match("2030-08-17", "15:00")
-    assert not can_still_predict(match, at("2030-08-17 12:30")).any()
-    assert can_still_predict(match, at("2030-08-17 11:30")).all()
+    assert not can_still_predict(match, at("2030-08-17 14:30")).any()
+    assert can_still_predict(match, at("2030-08-17 13:59")).all()
 
 
 def test_past_kick_off_is_never_saved():
@@ -100,14 +105,14 @@ def test_first_prediction_survives(conn):
     assert [float(x) for x in rows[0]] == pytest.approx([0.5, 0.3, 0.2])
 
 
-def test_same_day_match_saved_when_far_enough_ahead(conn):
+def test_same_day_match_saved_until_kick_off(conn):
     home, away = two_teams(conn)
     day = date(2031, 1, 18)   # a fixed future Saturday; winter, so UK time = UTC
     match = fixture(home, away, day, (0.5, 0.3, 0.2)).assign(Time="15:00")
 
-    save_predictions(conn, match, now=at("2031-01-18 14:00"))   # 1 hour before: refused
+    save_predictions(conn, match, now=at("2031-01-18 15:10"))   # after kick-off: refused
     assert stored(conn, home, away, day) == []
-    save_predictions(conn, match, now=at("2031-01-18 09:00"))   # 6 hours before: saved
+    save_predictions(conn, match, now=at("2031-01-18 14:59"))   # a minute before: saved
     assert len(stored(conn, home, away, day)) == 1
 
 

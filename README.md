@@ -110,9 +110,10 @@ without crowds in 2020/21 and how well calibrated the market is, is explored in
 
 - **The live comparison favours the market.** A prediction can be made up to four days
   before kick-off, while closing odds include late team news. The pre-match odds are the fairer comparison.
-- **Predictions are saved only up to 2 hours before kick-off** (UK kick-off times converted
-  to UTC), so every saved prediction is made well before the match. Games kicking off
-  sooner than that when a run happens are not predicted.
+- **Predictions are saved only before kick-off** (UK kick-off times converted to UTC), and
+  the database stamps each one with the time it was made. The model uses only finished
+  matches, so a late prediction knows nothing more than an early one. A game is missed
+  only if no run happens between its fixture appearing and kick-off.
 - **Rescheduled matches** are matched on season and both teams, so they still find their
   result. If a match was predicted twice, the prediction made for the official date counts,
   and the replaced one is reported, not hidden.

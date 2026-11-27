@@ -4,11 +4,11 @@ Steps:
 1. Read data/fixtures/fixtures.csv and keep Premier League and Championship games
 2. Look up each team's current form in the team_current view
 3. Train logistic and boosting on every finished match and average their probabilities
-4. Save predictions for matches more than 2 hours before kick-off, stamped with the
+4. Save predictions for every match that has not kicked off yet, stamped with the
    time (never overwritten)
 5. Export this run's new predictions to predictions/, which the workflow commits
 
-Run at least 2 hours before the matches:
+Run any time before the matches:
     python -m src.predict
 """
 from datetime import date, timezone
@@ -31,7 +31,6 @@ def load_fixtures(path):
 
 
 UK = "Europe/London"          # football-data gives kick-off times in UK time (GMT or BST)
-MIN_LEAD = pd.Timedelta(hours=2)
 
 
 def kickoff_utc(df):
@@ -50,14 +49,16 @@ def kickoff_utc(df):
 
 
 def can_still_predict(df, now=None):
-    """True for matches that kick off more than MIN_LEAD from now.
+    """True for matches that have not kicked off yet, even if kick-off is minutes away.
 
-    Without a usable kick-off time, only matches on a later day count, the strict
-    rule used before kick-off times were read.
+    The model only uses finished matches, so predicting late gives it nothing extra;
+    created_at, set by the database before this check passes, proves the prediction
+    came first. Without a usable kick-off time, only matches on a later day count,
+    the strict rule used before kick-off times were read.
     """
     now = now or pd.Timestamp.now(tz="UTC")
     kickoff = kickoff_utc(df)
-    timed = kickoff.notna() & (kickoff > now + MIN_LEAD)
+    timed = kickoff.notna() & (kickoff > now)
     untimed = kickoff.isna() & (pd.to_datetime(df["Date"]).dt.date > now.date())
     return timed | untimed
 
@@ -91,7 +92,7 @@ def build_features(fixtures):
 
 
 def save_predictions(conn, df, now=None):
-    """Save predictions for matches more than 2 hours before kick-off, including later today.
+    """Save predictions for matches that have not kicked off yet, including later today.
 
     A prediction already saved is never overwritten. `now` can be set in tests.
     """
