@@ -152,7 +152,7 @@ without crowds in 2020/21 and how well calibrated the market is, is explored in
 ├── app/                           Streamlit app (5 pages, look in ui.py); run with: streamlit run app/streamlit_app.py
 │   └── logos.csv                  crest and logo links, updated by the workflow when a new team appears
 ├── notebooks/exploration.ipynb    the data behind each modelling choice: home advantage, Elo, shots on target, the market
-├── results/                       final metrics and calibration charts
+├── results/                       final metrics, calibration charts, live_record.json (live headline numbers, updated by the workflow)
 ├── predictions/                   every published prediction, committed by the workflow
 └── tests/
 ```

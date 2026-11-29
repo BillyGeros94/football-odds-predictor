@@ -80,7 +80,7 @@ jobs:
       # Tests that need no database run first, so a broken change to the code is
       # caught before anything touches the stored data
       - name: Run code tests
-        run: python -m pytest tests/test_backtest.py tests/test_evaluate.py tests/test_download.py tests/test_check_updates.py tests/test_elo.py
+        run: python -m pytest tests/test_backtest.py tests/test_evaluate.py tests/test_download.py tests/test_check_updates.py tests/test_elo.py tests/test_live_summary.py
 
       - name: Download current season and fixtures
         run: python -m src.download
@@ -136,6 +136,21 @@ jobs:
       # Last, so a scoring problem can never stop predictions being published
       - name: Score live predictions
         run: python -m src.live_score
+
+      # results/live_record.json holds the live record's headline numbers for the portfolio
+      # site. It is rewritten only when they change, so most runs commit nothing. A failure
+      # here must never stop the rest of the update.
+      - name: Publish the live record summary
+        continue-on-error: true
+        run: |
+          git add results/live_record.json
+          if git diff --cached --quiet; then
+            echo "Live record unchanged"
+          else
+            git commit -m "Live record updated $(date -u +'%Y-%m-%d %H:%M') UTC"
+            git pull --rebase
+            git push
+          fi
 
       - name: Simulate the rest of the season
         run: python -m src.simulate
