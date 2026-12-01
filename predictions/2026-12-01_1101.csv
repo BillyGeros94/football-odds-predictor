@@ -1,0 +1,11 @@
+match_date,league,home_team,away_team,model,prob_home,prob_draw,prob_away,created_at,odds_home,odds_draw,odds_away,results_up_to
+2026-12-01,E0,Coventry,Ipswich,average,0.446,0.2654,0.2885,2026-12-01 11:01:11 UTC,2.24,3.77,3.47,2026-11-29
+2026-12-02,E0,Aston Villa,Everton,average,0.4896,0.2604,0.25,2026-12-01 11:01:11 UTC,2.04,3.84,4.0,2026-11-29
+2026-12-02,E0,Bournemouth,Brighton,average,0.4393,0.279,0.2818,2026-12-01 11:01:11 UTC,2.28,3.58,3.55,2026-11-29
+2026-12-02,E0,Brentford,Arsenal,average,0.2664,0.2413,0.4923,2026-12-01 11:01:11 UTC,3.75,4.14,2.03,2026-11-29
+2026-12-02,E0,Chelsea,Crystal Palace,average,0.5636,0.2327,0.2037,2026-12-01 11:01:11 UTC,1.77,4.3,4.91,2026-11-29
+2026-12-02,E0,Hull,Nott'm Forest,average,0.2232,0.2458,0.531,2026-12-01 11:01:11 UTC,4.48,4.07,1.88,2026-11-29
+2026-12-02,E0,Liverpool,Sunderland,average,0.713,0.1784,0.1086,2026-12-01 11:01:11 UTC,1.4,5.61,9.21,2026-11-29
+2026-12-02,E0,Man City,Leeds,average,0.6204,0.2216,0.158,2026-12-01 11:01:11 UTC,1.61,4.51,6.33,2026-11-29
+2026-12-02,E0,Newcastle,Man United,average,0.4489,0.2634,0.2877,2026-12-01 11:01:11 UTC,2.23,3.8,3.48,2026-11-29
+2026-12-03,E0,Tottenham,Fulham,average,0.491,0.2673,0.2417,2026-12-01 11:01:11 UTC,2.04,3.74,4.14,2026-11-29
