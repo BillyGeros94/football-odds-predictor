@@ -1,12 +1,12 @@
 {
-  "updated_utc": "2026-12-04T12:21:24Z",
-  "matches_scored": 65,
+  "updated_utc": "2026-12-04T13:50:29Z",
+  "matches_scored": 66,
   "first_match": "2026-11-21",
-  "last_match": "2026-12-02",
+  "last_match": "2026-12-03",
   "log_loss": {
-    "model": 1.0489,
-    "market_prematch": 1.0462,
-    "market_closing": 1.0423
+    "model": 1.053,
+    "market_prematch": 1.0516,
+    "market_closing": 1.0463
   },
-  "unscored": 1
+  "unscored": 0
 }
