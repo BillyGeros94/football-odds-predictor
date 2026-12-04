@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-03T19:39:41Z",
+  "updated_utc": "2026-12-04T12:21:24Z",
   "matches_scored": 65,
   "first_match": "2026-11-21",
   "last_match": "2026-12-02",
@@ -8,5 +8,5 @@
     "market_prematch": 1.0462,
     "market_closing": 1.0423
   },
-  "unscored": 0
+  "unscored": 1
 }
