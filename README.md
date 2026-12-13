@@ -51,6 +51,14 @@ history records when each was made, before kick-off. Once the matches are played
 - **pre-match odds**: the market average recorded before the matches, closer to when the model predicts
 - **closing odds**: the final market price at kick-off
 
+**The season before the live record.** The 2026/27 matches played before the first live
+prediction were already predicted once, in the final test, by models trained on earlier
+seasons only. [`src/season_backtest.py`](src/season_backtest.py) rebuilds those predictions,
+one row per match with the result and both sets of odds, into `results/backtest_2627.csv`
+(run by hand with the Backtest workflow). It first checks that it reproduces the final test's
+2026/27 log loss, and writes nothing if it does not. These are a backtest, rebuilt after the
+matches: they are kept apart from the live record and never added into its numbers.
+
 *No live results yet: this section will be updated once the first predicted matches are played.*
 
 ## How it works

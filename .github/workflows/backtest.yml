@@ -1,0 +1,53 @@
+name: Backtest the season before the live record
+
+# Manual only: rebuilds results/backtest_2627.csv, the 2026/27 matches played before the
+# live record began, predicted by models trained on earlier seasons only (as in the final
+# test). It reads the database and changes nothing in it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # lets the workflow commit the CSV
+
+# Shares the update workflow's group, so the two never push at the same time
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install packages
+        run: pip install -r requirements.txt
+
+      - name: Run the backtest tests
+        run: python -m pytest tests/test_season_backtest.py tests/test_backtest.py
+
+      # Stops without writing if it does not reproduce the final test's 2026/27 log loss
+      - name: Build the backtest
+        run: python -m src.season_backtest
+
+      - name: Publish it
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results/backtest_2627.csv
+          if git diff --cached --quiet; then
+            echo "Backtest unchanged"
+          else
+            git commit -m "Backtest of 2026/27 before the live record"
+            git pull --rebase
+            git push
+          fi
