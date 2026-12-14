@@ -1,106 +1,78 @@
-"""Home page: predictions for the upcoming matches, and why the model made them."""
-import altair as alt
+"""Matches: this round day by day, each with the model's chances and its pick; a match opens its own page.
+Then the matches already under way, and the biggest upset on this date."""
+import pandas as pd
 import streamlit as st
 
 import data
-import ui
-from style import COLOURS, LEAGUES, crest, crest_column, fixture_html, league_filter, league_logo, odds, percent
+import v2
+from style import LEAGUES, crest_img
 
-ui.page_head("Premier League · Championship · Next fixtures", "Every upcoming match,", "priced by the model.",
-             "Win, draw and loss probabilities from an average of logistic regression and gradient boosting, "
-             "made within hours of the fixtures being published. Fair odds are 1 / probability, with no bookmaker "
-             "margin.")
+CSS = """<style>
+.stApp p.v-none { color: var(--muted); margin: 28px 0 0; max-width: 62ch; }
+.v-otd { margin-top: 36px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center;
+  background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; }
+.v-otd .pair { display: flex; } .v-otd .pair img + img { margin-left: -8px; }
+.stApp .v-otd p { margin: 2px 0 0; color: var(--ink2); font-size: 16px; }
+.stApp .v-otd p.v-label { margin: 0; color: var(--muted); font-size: 13px; }
+</style>"""
 
+
+def date_range(days):
+    first, last = min(days), max(days)
+    if (first.year, first.month) == (last.year, last.month):
+        return f"{first.day}–{last.day} {first:%B %Y}" if first != last else f"{first.day} {first:%B %Y}"
+    return f"{first.day} {first:%B} – {last.day} {last:%B %Y}"
+
+
+def on_this_day(today):
+    o = data.on_this_day(today.month, today.day)
+    if not o:
+        return ""
+    home_won = o["result"] == "H"
+    score = f'{o["home_goals"]}–{o["away_goals"]}' if home_won else f'{o["away_goals"]}–{o["home_goals"]}'
+    line = f'{o["home"]} beat {o["away"]} {score}' if home_won else f'{o["away"]} won {score} at {o["home"]}'
+    return (f'<div class="v-otd"><span class="pair">{crest_img(o["home"], 40)}{crest_img(o["away"], 40)}</span><div>'
+            f'<p class="v-label">On this day · {today.day} {today:%B} {pd.Timestamp(o["match_date"]).year}</p>'
+            f'<p>{v2.esc(line)} in the {LEAGUES[o["league"]]}: the biggest upset by rating on this date '
+            f'since 2015/16.</p></div></div>')
+
+
+st.markdown(CSS, unsafe_allow_html=True)
 matches = data.upcoming()
-live = data.live()
-
-# ---- Headline numbers ----
-cols = st.columns(4)
-cols[0].metric("Upcoming predictions", len(matches))
-if isinstance(live, dict):
-    scores = live["scores"].set_index("model")["log_loss"]
-    cols[1].metric("Live log loss", f"{scores['average']:.4f}", help="Lower is better")
-    gap = scores["average"] - scores["market pre-match"]
-    cols[2].metric("Gap to pre-match odds", f"{gap:+.4f}",
-                   help="Model minus market log loss: positive means the market was more accurate")
-    cols[3].metric("Matches scored", len(live["matches"]))
-else:
-    cols[1].metric("Live log loss", "—", help="Appears once predicted matches are played")
-    cols[2].metric("Gap to pre-match odds", "—")
-    cols[3].metric("Matches scored", 0)
-
 if matches.empty:
-    st.info("No fixtures are scheduled yet. Predictions are published within hours of the next fixtures.")
+    v2.head("Next fixtures", "No matches yet",
+            lede="Predictions are published within hours of the next fixtures appearing.")
     st.stop()
 
-# ---- Predictions table ----
-leagues = league_filter("upcoming_league")
-shown = matches[matches["league"].isin(leagues)].copy()
-shown["league_logo"] = shown["league"].map(league_logo)
-shown["league"] = shown["league"].map(LEAGUES)
-shown["home_crest"] = shown["home"].map(crest)
-shown["away_crest"] = shown["away"].map(crest)
-for outcome in ["home", "draw", "away"]:
-    shown[f"odds_{outcome}"] = 1 / shown[f"prob_{outcome}"]
-    shown[f"prob_{outcome}"] = shown[f"prob_{outcome}"] * 100
+days = list(pd.to_datetime(matches["match_date"]).dt.date)
+v2.head(f"{date_range(days)} · kick-off times are UK time",
+        "This weekend" if any(d.weekday() >= 5 for d in days) else "This week",
+        lede="The model's chances for every match, its pick lit green. Predictions refresh every hour until "
+             "kick-off. Open a match to set it against the bookmakers.")
+chosen = v2.switch("league", v2.league_options(), "league", "all")
 
-st.dataframe(
-    shown[["match_date", "league_logo", "league", "home_crest", "home", "away_crest", "away",
-           "prob_home", "prob_draw", "prob_away", "odds_home", "odds_draw", "odds_away"]],
-    hide_index=True,
-    width="stretch",
-    column_config={
-        "match_date": st.column_config.DateColumn("Date", format="ddd D MMM"),
-        "league_logo": crest_column(),
-        "league": "League",
-        "home_crest": crest_column(),
-        "home": "Home",
-        "away_crest": crest_column(),
-        "away": "Away",
-        "prob_home": percent("Home win"),
-        "prob_draw": percent("Draw"),
-        "prob_away": percent("Away win"),
-        "odds_home": odds("Odds home"),
-        "odds_draw": odds("Odds draw"),
-        "odds_away": odds("Odds away"),
-    },
-)
-made = matches["created_at"].max()
-st.caption(f"Latest predictions made {made:%d %b %Y, %H:%M} UTC. Every prediction is made before kick-off "
-           "and published with a timestamp in the repository's predictions/ folder.")
 
-# ---- Why this prediction ----
-st.subheader("Why this prediction?")
-labels = [f"{r.home} v {r.away} ({r.match_date:%a %d %b})" for r in shown.itertuples()]
-choice = st.selectbox("Match", labels, label_visibility="collapsed")
-match = shown.iloc[labels.index(choice)]
-st.markdown(fixture_html(match["home"], match["away"],
-                         f"{match['prob_home']:.0f}% · {match['prob_draw']:.0f}% · {match['prob_away']:.0f}%"),
-            unsafe_allow_html=True)
+@st.fragment(run_every="60s")   # the countdowns stay right
+def week():
+    now = pd.Timestamp.now(tz="UTC")
+    shown = matches if chosen == "all" else matches[matches["league"] == chosen]
+    started = shown["kickoff"].notna() & (shown["kickoff"] <= now)
+    ahead, past = shown[~started], shown[started]
+    for day, games in ahead.groupby(pd.to_datetime(ahead["match_date"]), sort=True):
+        n = len(games)
+        st.markdown(f'<p class="v-day"><span>{day:%A} {day.day} {day:%B}</span>'
+                    f'<span>{n} match{"" if n == 1 else "es"}</span></p>', unsafe_allow_html=True)
+        for i, m in games.sort_values(["kickoff", "home"], na_position="last").iterrows():
+            v2.match_link(f"m{i}", m, now)
+    if ahead.empty:
+        st.markdown('<p class="v-none">Every match in this round has kicked off. The next fixtures appear once '
+                    "football-data publishes them.</p>", unsafe_allow_html=True)
+    if not past.empty:
+        st.markdown(f'<p class="v-day"><span>Kicked off · results arrive with the next update</span>'
+                    f'<span>{len(past)}</span></p>', unsafe_allow_html=True)
+        for i, m in past.sort_values("kickoff").iterrows():
+            v2.match_link(f"m{i}", m, now)
+    st.markdown(on_this_day(pd.Timestamp.now(tz=v2.UK)), unsafe_allow_html=True)
 
-drivers = data.explain(match["home"], match["away"])
-if drivers is None:
-    st.warning("No current form found for one of these teams.")
-    st.stop()
 
-drivers["direction"] = drivers["push"].map(lambda v: match["home"] if v > 0 else match["away"])
-chart = (
-    alt.Chart(drivers)
-    .mark_bar()
-    .encode(
-        x=alt.X("push:Q", title=f"← favours {match['away']}   ·   favours {match['home']} →"),
-        y=alt.Y("input:N", sort=None, title=None),
-        color=alt.Color("direction:N", legend=None,
-                        scale=alt.Scale(range=[COLOURS["Model"], COLOURS["Market pre-match"]])),
-        tooltip=[alt.Tooltip("input:N", title="Input"), alt.Tooltip("value:N", title="Value"),
-                 alt.Tooltip("push:Q", title="Push", format="+.2f")],
-    )
-    .properties(height=240)
-)
-st.altair_chart(chart, width="stretch")
-
-main = drivers.loc[drivers["push"].abs().idxmax()]
-side = match["home"] if main["push"] > 0 else match["away"]
-st.caption(f"The biggest factor is **{main['input'].lower()}**, which favours **{side}**. "
-           "Bars show each input's push on the odds of a home win against an away win, from the "
-           "logistic regression half of the model.")
+week()

@@ -3,68 +3,78 @@
 Run locally from the project folder:
     streamlit run app/streamlit_app.py
 """
+from pathlib import Path
+
 import streamlit as st
 
-st.set_page_config(page_title="Football Odds Predictor · Premier League and Championship probabilities",
-                   page_icon=":material/sports_soccer:", layout="wide")
+# The tab icon is the app's pitch mark (app/favicon.png, drawn to match the mark in the top bar)
+st.set_page_config(page_title="Football odds · Premier League and Championship probabilities",
+                   page_icon=str(Path(__file__).parent / "favicon.png"), layout="wide")
 
+# The four pages in the bar, then a match and a team, opened from the others
 pages = [
-    st.Page("views/upcoming.py", title="Upcoming matches", icon=":material/event:", default=True),
-    st.Page("views/live_record.py", title="Live record", icon=":material/insights:"),
-    st.Page("views/season.py", title="Season predictions", icon=":material/emoji_events:"),
-    st.Page("views/teams.py", title="Teams", icon=":material/groups:"),
-    st.Page("views/performance.py", title="Model performance", icon=":material/analytics:"),
+    st.Page("views/upcoming.py", title="Matches", default=True),
+    st.Page("views/live_record.py", title="Record", url_path="record"),
+    st.Page("views/season.py", title="Table", url_path="table"),
+    st.Page("views/performance.py", title="How", url_path="how"),
+]
+inner = [
+    st.Page("views/match.py", title="Match", url_path="match"),
+    st.Page("views/teams.py", title="Team", url_path="team"),
 ]
 
 import data   # noqa: E402  (after set_page_config)
 import style  # noqa: E402
 import ui     # noqa: E402
+import v2     # noqa: E402
 
-BRAND = "Football Odds Predictor"
-GLYPH = ('<rect class="s" x="5" y="7.5" width="16" height="11" rx="1.5" stroke-width="1.6"/>'
-         '<path class="s" d="M13 7.5v11" stroke-width="1.6"/><circle class="s" cx="13" cy="13" r="2.4" stroke-width="1.6"/>')
+BRAND = "Football odds"
+GLYPH = ('<rect class="s" x="4.5" y="7.5" width="17" height="11" rx="1.5" stroke-width="1.6"/>'   # a small pitch
+         '<path class="s" d="M13 7.5v11" stroke-width="1.6"/>')
 EXTRA_CSS = """
-.hero.page { margin: 3.5vh 0 1.8rem; } .hero.page .title { font-size: 2.45rem; }
-.stApp h3 { font-size: 1.12rem; font-weight: 600; letter-spacing: -.02em; }
-[data-testid="stMetric"] { border-top: 1px solid var(--line); padding-top: .75rem; }
-[data-testid="stMetricLabel"] p { font-family: var(--mono); font-size: .7rem; letter-spacing: .06em;
-  text-transform: uppercase; color: var(--muted); }
-[data-testid="stMetricValue"] { font-size: 2rem; font-weight: 600; letter-spacing: -.035em; }
-.st-key-nav { justify-content: flex-end; gap: .15rem; flex-wrap: nowrap; }
-.st-key-nav [data-testid="stPageLink"] a { padding: .3rem .7rem; border-radius: 999px; background: transparent; }
-.st-key-nav [data-testid="stPageLink"] a p { font-size: .84rem; color: var(--muted); white-space: nowrap; }
+.stApp h3 { font-size: 1.2rem; font-weight: 750; font-stretch: 108%; letter-spacing: -.015em; }
+/* the brand, then the pages as one pill group */
+/* the mark: a small pitch in black on the green, the same as the tab icon */
+.mark .bg { fill: var(--hi); } .mark .s { stroke: var(--on); }
+.mark { flex: none; }  /* never squeezed away when the top bar is tight (tablets) */
+.brand b { font-size: 1.5rem; }
+.brand b::after { content: "."; color: var(--accent); }
+.st-key-topbar [data-testid="stHorizontalBlock"] { flex-wrap: nowrap; }
+.st-key-nav { width: fit-content !important; margin-left: auto; gap: 2px; flex-wrap: nowrap; padding: 3px;
+  background: var(--soft); border: 1px solid var(--line); border-radius: 6px; }
+.st-key-nav [data-testid="stPageLink"] a { padding: 8px 13px; border-radius: 6px; background: transparent; }
+.st-key-nav [data-testid="stPageLink"] a p { font-size: 14px; color: var(--muted); white-space: nowrap; }
 .st-key-nav [data-testid="stPageLink"] a:hover p { color: var(--ink); }
-.st-key-nav [data-testid="stPageLink"] a[aria-current="page"], .st-key-nav [data-testid="stPageLink"] a.active
-  { background: var(--soft); }
-.st-key-nav [data-testid="stPageLink"] a[aria-current="page"] p { color: var(--ink); }
-[data-testid="stSegmentedControl"] button { border-radius: 999px !important; }
+.block-container { padding-left: 20px; padding-right: 20px; }
+.foot { font-size: 13px; line-height: 1.6; }
 .foot a { color: inherit; }
-/* the menu: a three-line button that opens the pages, in place of the links when they no longer fit */
-[data-testid="stLayoutWrapper"]:has(> .st-key-menu) { display: none; width: 100% !important; }
-.st-key-menu { align-items: flex-end; }
-.st-key-menu [data-testid="stPopoverButton"] { border: 0; background: transparent; padding: .2rem .4rem; }
-.st-key-menu [data-testid="stPopoverButton"] [data-testid="stIconMaterial"] { font-size: 1.5rem; color: var(--ink); }
-.st-key-menu [data-testid="stPopoverButton"] div[aria-hidden="true"] { display: none; }   /* no dropdown arrow */
-[data-testid="stPopoverBody"] [data-testid="stPageLink"] a { padding: .55rem .7rem; border-radius: 10px; }
-[data-testid="stPopoverBody"] [data-testid="stPageLink"] a p { font-size: .95rem; white-space: nowrap; }
-[data-testid="stPopoverBody"] [data-testid="stPageLink"] a[aria-current="page"] {
-  background: color-mix(in srgb, currentColor 10%, transparent); }   /* outside the app: no theme to read */
-@media (max-width: 1000px) { [data-testid="stLayoutWrapper"]:has(> .st-key-nav) { display: none; }
-  [data-testid="stLayoutWrapper"]:has(> .st-key-menu) { display: block; } }
-@media (max-width: 640px) { .hero.page .title { font-size: 1.9rem; } }
+/* Streamlit Cloud's header buttons (Fork, GitHub; Share, star, edit for the owner) sat on the nav: only the ⋮ menu stays */
+[data-testid="stToolbarActions"], [data-testid="stToolbar"] div:has(> [data-testid="stMainMenu"]) > :not([data-testid="stMainMenu"]) { display: none !important; }
+@media (max-width: 620px) {
+  .st-key-nav { margin-right: 36px !important; }   /* the ⋮ menu sits above the sticky top bar's right end */
+  .brand b { display: none; }
+  .st-key-nav [data-testid="stPageLink"] a { padding: 7px 9px; }
+  .st-key-nav [data-testid="stPageLink"] a p { font-size: 13px; }
+  .block-container { padding-left: 16px; padding-right: 16px; }
+}
+@media (max-width: 360px) {
+  .st-key-nav [data-testid="stPageLink"] a { padding: 7px 6px; }
+  .st-key-nav [data-testid="stPageLink"] a p { font-size: 12.5px; }
+}
 """
 
-nav = st.navigation(pages, position="hidden")
-ui.apply(width="1180px", extra=EXTRA_CSS + style.LOGO_CSS + style.chart_css())
-right = ui.top_bar(BRAND, GLYPH, widths=(2.2, 5))
-with right.container(key="nav", horizontal=True):         # wide screens: the pages in a row
+nav = st.navigation(pages + inner, position="hidden")
+# Streamlit does not mark the current page's link, so pick it out by its address. A match counts as Matches
+# (the home page's address is ""), a team as Table.
+current = {"match": "", "team": "table"}.get(nav.url_path, nav.url_path)
+here = f'[data-testid="stPageLink"] a[href="{current}"]'
+CURRENT_CSS = (f".st-key-nav {here} {{ background: var(--hi); }}"
+               f" .st-key-nav {here} p, .st-key-nav {here}:hover p {{ color: var(--on) !important; font-weight: 600; }}")
+ui.apply(width="1040px", extra=EXTRA_CSS + CURRENT_CSS + style.chart_css() + v2.CSS)
+right = ui.top_bar(BRAND, GLYPH, widths=(1, 3))
+with right.container(key="nav", horizontal=True):
     for page in pages:
         st.page_link(page, label=page.title)
-with right.container(key="menu"):                          # narrower screens and phones: the three-line menu
-    # a key per page: the page chosen opens with the menu closed (one popover would stay open across pages)
-    with st.popover("", icon=":material/menu:", help="Pages", key=f"menu_{nav.url_path or 'home'}"):
-        for page in pages:
-            st.page_link(page, label=page.title, icon=page.icon)
 
 nav.run()
 
@@ -72,5 +82,6 @@ last_simulation, latest_result = data.freshness()
 # Simulations only run when new results arrive, so their date is not the last workflow run
 ui.foot(f"Results to {latest_result:%a %d %b %Y}"
         + (f" · Season simulation {last_simulation:%a %d %b %Y}" if last_simulation is not None else "")
-        + " · Data: football-data.co.uk · Crests: TheSportsDB · "
-        '<a href="https://github.com/BillyGeros94/football-odds-predictor">Method and code ↗</a>')
+        + " · Fixtures, results and odds: football-data.co.uk · Crests and league logos: TheSportsDB, shown only "
+        'to identify the clubs and leagues · <a href="https://github.com/BillyGeros94/football-odds-predictor">'
+        "Method and code ↗</a>")

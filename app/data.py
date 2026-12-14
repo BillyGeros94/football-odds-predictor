@@ -20,6 +20,7 @@ if "DATABASE_URL" not in os.environ and not (ROOT / ".env").exists():
     os.environ["DATABASE_URL"] = st.secrets["DATABASE_URL"]
 
 from src.db import get_connection                       # noqa: E402
+from src.elo import expected_home                       # noqa: E402
 from src.evaluate import remove_margin                  # noqa: E402
 from src.features import load_features                  # noqa: E402
 from src.live_score import live_scores                   # noqa: E402
@@ -72,18 +73,50 @@ def freshness():
 
 @st.cache_data(ttl=HOUR)
 def upcoming():
-    """Predictions for matches from today on, with team names and league."""
-    df = query(f"""
+    """Predictions for matches from today on, with team names, league, kick-off (UTC) and the bookmakers'
+    average odds. Kick-off and odds are empty until src/predict.py has filled fixture_info."""
+    sql = """
         SELECT p.match_date, lg.league, h.name AS home, a.name AS away,
-               p.prob_home, p.prob_draw, p.prob_away, p.created_at
+               p.prob_home, p.prob_draw, p.prob_away, p.created_at{info}
         FROM predictions p
         JOIN teams h ON h.team_id = p.home_team_id
         JOIN teams a ON a.team_id = p.away_team_id
-        {LATEST_LEAGUE.format(team="p.home_team_id")}
+        {join}
+        {league}
         WHERE p.match_date >= CURRENT_DATE AND p.model = 'average'
         ORDER BY p.match_date, lg.league, h.name
-    """)
-    return to_float(df, ["prob_home", "prob_draw", "prob_away"])
+    """
+    league = LATEST_LEAGUE.format(team="p.home_team_id")
+    try:
+        df = query(sql.format(info=", f.kickoff, f.avg_home, f.avg_draw, f.avg_away", league=league,
+                              join="LEFT JOIN fixture_info f USING (match_date, home_team_id, away_team_id)"))
+    except Exception:   # fixture_info does not exist until the first prediction run after it was added
+        df = query(sql.format(info="", join="", league=league))
+        df["kickoff"] = pd.NaT
+        df[["avg_home", "avg_draw", "avg_away"]] = np.nan
+    df["kickoff"] = pd.to_datetime(df["kickoff"], utc=True)
+    return to_float(df, ["prob_home", "prob_draw", "prob_away", "avg_home", "avg_draw", "avg_away"])
+
+
+@st.cache_data(ttl=6 * HOUR)
+def on_this_day(month, day):
+    """The biggest upset by rating on this date since 2015/16: the win the winner was least expected to get,
+    from both teams' Elo before the match. None if no match was won on this date."""
+    df = query("""
+        SELECT m.match_date, m.league, h.name AS home, a.name AS away, m.home_goals, m.away_goals,
+               m.result, e.home_before, e.away_before
+        FROM matches m
+        JOIN elo_ratings e USING (match_id)
+        JOIN teams h ON h.team_id = m.home_team_id
+        JOIN teams a ON a.team_id = m.away_team_id
+        WHERE EXTRACT(MONTH FROM m.match_date) = %(month)s AND EXTRACT(DAY FROM m.match_date) = %(day)s
+          AND m.result <> 'D'
+    """, {"month": month, "day": day})
+    if df.empty:
+        return None
+    home_chance = expected_home(df["home_before"].astype(float), df["away_before"].astype(float))
+    df["winner_chance"] = np.where(df["result"] == "H", home_chance, 1 - home_chance)
+    return df.loc[df["winner_chance"].idxmin()].to_dict()
 
 
 @st.cache_resource(ttl=6 * HOUR)
@@ -161,6 +194,11 @@ def live():
         matches[[f"{label}_away", f"{label}_draw", f"{label}_home"]] = probs
         matches[f"{label}_loss"] = per_match_loss(probs, matches["result"])
 
+    # League and score for each match, for the record's cards
+    played = query("SELECT match_id, league, home_goals, away_goals FROM matches WHERE match_id = ANY(%(ids)s)",
+                   {"ids": [int(i) for i in matches["match_id"]]})
+    matches = matches.merge(played, on="match_id", how="left")
+
     return {"matches": matches.sort_values("match_date"), "scores": record["scores"],
             "unscored": record["unscored"], "superseded": record["superseded"]}
 
@@ -190,6 +228,23 @@ def simulation_history():
         ORDER BY s.run_at
     """)
     return to_float(df, ["p_title", "p_top4", "p_promotion", "p_playoffs", "p_relegation"])
+
+
+@st.cache_data(ttl=HOUR)
+def goal_difference():
+    """Each team's goal difference so far this season, for the table."""
+    df = query("""
+        SELECT t.name AS team, SUM(x.gd) AS gd
+        FROM (
+            SELECT home_team_id AS team_id, home_goals - away_goals AS gd FROM matches
+            WHERE season = (SELECT MAX(season) FROM matches)
+            UNION ALL
+            SELECT away_team_id, away_goals - home_goals FROM matches
+            WHERE season = (SELECT MAX(season) FROM matches)
+        ) x JOIN teams t USING (team_id)
+        GROUP BY t.name
+    """)
+    return dict(zip(df["team"], df["gd"].astype(int)))
 
 
 # ---------- Teams ----------
@@ -255,3 +310,45 @@ def home_win_rate():
 
 
 CALIBRATION_CHART = ROOT / "results" / "calibration_final.png"
+BACKTEST = ROOT / "results" / "backtest_2627.csv"
+
+
+@st.cache_data(ttl=HOUR)
+def teams():
+    """Every team with a match this season: id, name and current league."""
+    return query(f"""
+        SELECT DISTINCT t.team_id, t.name AS team, lg.league
+        FROM teams t
+        JOIN matches m ON t.team_id IN (m.home_team_id, m.away_team_id)
+        {LATEST_LEAGUE.format(team="t.team_id")}
+        WHERE m.season = (SELECT MAX(season) FROM matches)
+        ORDER BY t.name
+    """)
+
+
+@st.cache_data(ttl=HOUR)
+def head_to_head(home, away):
+    """Every meeting of two teams in the data (since 2015/16), oldest first."""
+    return query("""
+        SELECT m.match_date, m.season, m.league, h.name AS home, a.name AS away, m.home_goals, m.away_goals
+        FROM matches m
+        JOIN teams h ON h.team_id = m.home_team_id
+        JOIN teams a ON a.team_id = m.away_team_id
+        WHERE (h.name = %(x)s AND a.name = %(y)s) OR (h.name = %(y)s AND a.name = %(x)s)
+        ORDER BY m.match_date
+    """, {"x": home, "y": away})
+
+
+@st.cache_data(ttl=HOUR)
+def backtest():
+    """This season's matches before the live record, predicted walk-forward (src/season_backtest.py), with the
+    market's probabilities beside them. None until the Backtest workflow has written the file."""
+    if not BACKTEST.exists():
+        return None
+    df = pd.read_csv(BACKTEST, parse_dates=["match_date"])
+    df = df.rename(columns={"home_team": "home", "away_team": "away"})
+    for label, cols in [("pre", ["avg_away", "avg_draw", "avg_home"]), ("close", ["close_away", "close_draw", "close_home"])]:
+        probs = remove_margin(df[cols].astype(float)).to_numpy()
+        df[[f"{label}_away", f"{label}_draw", f"{label}_home"]] = probs
+    df[["model_away", "model_draw", "model_home"]] = df[["prob_away", "prob_draw", "prob_home"]].to_numpy()
+    return df.sort_values(["match_date", "home"]).reset_index(drop=True)

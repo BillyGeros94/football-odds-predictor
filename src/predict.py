@@ -7,6 +7,8 @@ Steps:
 4. Save predictions for every match that has not kicked off yet, stamped with the
    time (never overwritten)
 5. Export this run's new predictions to predictions/, which the workflow commits
+6. Refresh each match's kick-off time and bookmakers' average odds in fixture_info,
+   for the app to show (never a model input; the predictions themselves are untouched)
 
 Run any time before the matches:
     python -m src.predict
@@ -27,7 +29,9 @@ def load_fixtures(path):
     df = pd.read_csv(path, encoding="utf-8-sig")
     df = df[df["Div"].isin(["E0", "E1"])].copy()
     df["Date"] = pd.to_datetime(df["Date"], dayfirst=True, format="mixed").dt.date
-    return df[["Div", "Date", "Time", "HomeTeam", "AwayTeam"]]
+    # The bookmakers' average odds are kept for the app only, when the file has them
+    odds = [c for c in ("AvgH", "AvgD", "AvgA") if c in df]
+    return df[["Div", "Date", "Time", "HomeTeam", "AwayTeam", *odds]]
 
 
 UK = "Europe/London"          # football-data gives kick-off times in UK time (GMT or BST)
@@ -121,6 +125,37 @@ def save_predictions(conn, df, now=None):
 
     with conn.cursor() as cur:
         cur.executemany(sql, rows)
+
+
+FIXTURE_INFO_SQL = Path(__file__).resolve().parents[1] / "sql" / "fixture_info.sql"
+
+
+def save_fixture_info(conn, df):
+    """Store or refresh each match's kick-off (UTC) and the bookmakers' average odds.
+
+    Every run overwrites the time, since fixtures can move; odds missing from this
+    run's file keep the last ones seen. Creates the table on first use.
+    """
+    conn.execute(FIXTURE_INFO_SQL.read_text())
+    if df.empty:
+        return
+    kickoff = kickoff_utc(df)
+    odds = [df[col] if col in df else pd.Series(None, index=df.index) for col in ("AvgH", "AvgD", "AvgA")]
+    rows = [[day, int(home), int(away), None if pd.isna(k) else k.to_pydatetime(),
+             *(None if pd.isna(o) else float(o) for o in prices)]
+            for day, home, away, k, *prices in zip(df["Date"], df["home_team_id"], df["away_team_id"], kickoff, *odds)]
+    with conn.cursor() as cur:
+        cur.executemany("""
+            INSERT INTO fixture_info (match_date, home_team_id, away_team_id, kickoff,
+                                      avg_home, avg_draw, avg_away)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (match_date, home_team_id, away_team_id) DO UPDATE SET
+                kickoff = EXCLUDED.kickoff,
+                avg_home = COALESCE(EXCLUDED.avg_home, fixture_info.avg_home),
+                avg_draw = COALESCE(EXCLUDED.avg_draw, fixture_info.avg_draw),
+                avg_away = COALESCE(EXCLUDED.avg_away, fixture_info.avg_away),
+                updated_at = now()
+        """, rows)
 
 
 def latest_results(conn):
@@ -233,4 +268,11 @@ if __name__ == "__main__":
         save_predictions(conn, fixtures)
         export_new_predictions(conn, leagues=dict(zip(fixtures["HomeTeam"], fixtures["Div"])),
                                results_up_to=results_up_to)
+        # Times and odds for the app, in a savepoint: a failure here is rolled back on
+        # its own and never stops or undoes the predictions saved above
+        try:
+            with conn.transaction():
+                save_fixture_info(conn, fixtures)
+        except Exception as error:
+            print("Could not save kick-off times and odds:", error)
         print(conn.execute("SELECT COUNT(*) FROM predictions").fetchone()[0])

@@ -1,60 +1,67 @@
-"""The app's look: monochrome and type-led (ink on off-white, the inverse in dark), hairlines instead of boxes,
-small mono labels. The colours are the same tokens as .streamlit/config.toml."""
+"""The app's look: greyscale (near-black, greys, white) with one bright green, #52ff9d, used as a fill under black ink, bold wide headings in
+Archivo, numbers in JetBrains Mono, hairlines instead of boxes. The colours are the same tokens as
+.streamlit/config.toml."""
 import streamlit as st
 
 PALETTE = {
-    "light": {"bg": "#fbfbfa", "ink": "#0b0b0b", "ink2": "#4f4e4a", "muted": "#74736e",
-              "line": "rgba(11,11,11,.10)", "soft": "#f1f1ef"},
-    "dark": {"bg": "#0d0d0d", "ink": "#ededea", "ink2": "#bdbcb6", "muted": "#8f8e88",
-             "line": "rgba(237,237,234,.12)", "soft": "#1a1a19"},
+    "light": {"bg": "#fafafa", "ink": "#0e0e0e", "ink2": "#262626", "muted": "#5f5f5f",
+              "line": "rgba(0,0,0,.09)", "soft": "#f4f4f4", "accent": "#0b7a43", "hi": "#52ff9d",
+              "line2": "rgba(0,0,0,.18)", "faint": "#c4c4c4", "raised": "#e3e3e3", "on": "#0e0e0e"},
+    "dark": {"bg": "#0e0e0e", "ink": "#f4f4f4", "ink2": "#c4c4c4", "muted": "#949494",
+             "line": "rgba(255,255,255,.10)", "soft": "#181818", "accent": "#52ff9d", "hi": "#52ff9d",
+             "line2": "rgba(255,255,255,.18)", "faint": "#4d4d4d", "raised": "#262626", "on": "#0e0e0e"},
 }
 
 CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+/* Archivo and JetBrains Mono are loaded once, by .streamlit/config.toml */
 :root { --bg: {bg}; --ink: {ink}; --ink2: {ink2}; --muted: {muted}; --line: {line}; --soft: {soft};
-  --mono: 'JetBrains Mono', ui-monospace, monospace; }
+  --accent: {accent}; --hi: {hi}; --line2: {line2}; --faint: {faint}; --raised: {raised}; --on: {on}; --mono: 'JetBrains Mono', ui-monospace, monospace; }
 .stApp, .stApp p, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp input, .stApp textarea, .stApp button p,
-.hero, .hero .title, .brand, .lead, .note { font-family: 'Inter', system-ui, sans-serif; }
+.hero, .hero .title, .brand, .lead, .note { font-family: 'Archivo', system-ui, sans-serif; }
+/* a visible ring for the keyboard; Streamlit's own styles turn the outline off, so this must win */
+.stApp a:focus-visible, .stApp button:focus-visible, .stApp [role="button"]:focus-visible,
+.stApp input:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
+/* Streamlit's link icons on headings: hidden, and out of the keyboard's way */
+[data-testid="stHeaderActionElements"], .stApp h1 a[href^="#"], .stApp h2 a[href^="#"] { display: none !important; }
 .block-container { max-width: {width}; padding-top: .6rem; padding-bottom: 3rem; }
 /* Streamlit's header is invisible but lies over the page: let clicks through, except on its own buttons */
 header[data-testid="stHeader"] { background: transparent; pointer-events: none; }
 header[data-testid="stHeader"] * { pointer-events: none; }
 header[data-testid="stHeader"] button, header[data-testid="stHeader"] a { pointer-events: auto; }
-.mono { font-family: var(--mono); font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.mono { font-size: .82rem; font-weight: 500; color: var(--muted); }
 /* the top bar, pinned */
-.mark .bg { fill: var(--ink); } .mark .s { stroke: var(--bg); fill: none; } .mark .f { fill: var(--bg); }
+.mark .bg { fill: var(--accent); } .mark .s { stroke: var(--bg); fill: none; } .mark .f { fill: var(--bg); }
 .brand { display: flex; align-items: center; gap: .55rem; height: 2.4rem; }
-.brand b { font-size: 1.02rem; font-weight: 600; letter-spacing: -.02em; color: var(--ink); white-space: nowrap; }
+.brand b { font-size: 1.1rem; font-weight: 800; font-stretch: 112%; letter-spacing: -.02em; color: var(--ink); white-space: nowrap; }
 [data-testid="stLayoutWrapper"]:has(> .st-key-topbar) { position: sticky; top: 0; z-index: 1000; background: var(--bg); }
 .st-key-topbar { border-bottom: 1px solid var(--line); padding: .6rem 0; }
 /* the opening */
 .hero { margin: 5vh 0 2rem; }
 .hero .mono { margin-bottom: 1.1rem; }
-.hero .title { font-size: 2.9rem; font-weight: 600; letter-spacing: -.045em; line-height: 1.04; margin: 0 0 1.1rem;
+.hero .title { font-size: 2.9rem; font-weight: 800; font-stretch: 112%; letter-spacing: -.025em; line-height: 1.04; margin: 0 0 1.1rem;
   color: var(--ink); }
-.hero .title span { color: var(--muted); }
+.hero .title span { color: var(--muted); font-weight: 500; font-stretch: 100%; }
 .hero p { color: var(--ink2); font-size: 1rem; line-height: 1.6; margin: 0; max-width: 580px; }
-.label { font-family: var(--mono); font-size: .72rem; letter-spacing: .06em; text-transform: uppercase;
-  color: var(--muted); margin: 2rem 0 .6rem; }
+.label { font-size: .82rem; font-weight: 600; color: var(--muted); margin: 2rem 0 .6rem; }
 .lead { color: var(--ink2); font-size: .92rem; line-height: 1.55; margin: -.2rem 0 .8rem; }
 .note { color: var(--muted); font-size: .82rem; line-height: 1.5; }
 .foot { margin-top: 2.6rem; padding-top: .9rem; border-top: 1px solid var(--line); }
 /* controls: pills, hairline inputs */
-.stButton button, .stFormSubmitButton button, .stDownloadButton button { border-radius: 999px; }
-button[kind^="primary"] p { color: var(--bg) !important; }
+.stButton button, .stFormSubmitButton button, .stDownloadButton button { border-radius: 6px; }
+button[kind^="primary"] p { color: var(--on) !important; }
 .stButton button[kind="secondary"], .stFormSubmitButton button[kind="secondary"] { background: transparent;
   border: 1px solid var(--line); }
 .stButton button[kind="secondary"]:hover { border-color: var(--ink); color: var(--ink); }
 [data-testid="stTextInputRootElement"], [data-testid="stTextInput"] div[data-baseweb="input"] {
-  border-radius: 12px; border: 1px solid var(--line); background: var(--soft); }
+  border-radius: 6px; border: 1px solid var(--line); background: var(--soft); }
 [data-testid="stForm"] { border: 0; padding: 0; }
-[data-testid="stDataFrame"], [data-testid="stImage"] img { border-radius: 10px; }
+[data-testid="stDataFrame"], [data-testid="stImage"] img { border-radius: 6px; }
 [data-testid="stDataFrame"] { border: 1px solid var(--line); overflow: hidden; padding: .2rem; }
 [data-testid="stExpander"] details { border: 0; border-top: 1px solid var(--line); border-radius: 0; }
 [data-testid="stExpander"] summary p { font-size: .92rem; }
 [data-testid="stAlert"] > div, [data-testid="stAlertContainer"] { background: var(--soft) !important;
-  color: var(--ink) !important; border-radius: 10px; }
+  color: var(--ink) !important; border-radius: 6px; }
 /* numbered hairline rows (keys "row_0", "row_1", ...) */
 [class*="st-key-rows"] { gap: 0; }
 [class*="st-key-row_"] button { width: 100%; justify-content: flex-start; text-align: left; min-height: auto;
@@ -95,7 +102,7 @@ def apply(width: str = "780px", extra: str = ""):
 
 
 def mark(shapes: str) -> str:
-    """A 26px rounded ink square with the app's own glyph drawn in the background colour."""
+    """A 26px rounded green square with the app's own glyph drawn in the background colour."""
     return (f'<svg class="mark" width="26" height="26" viewBox="0 0 26 26" xmlns="http://www.w3.org/2000/svg" '
             f'aria-hidden="true"><rect class="bg" width="26" height="26" rx="7"/>{shapes}</svg>')
 

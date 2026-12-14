@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 
 from src.db import get_connection
-from src.predict import can_still_predict, save_predictions
+from src.predict import can_still_predict, kickoff_utc, save_fixture_info, save_predictions
 
 
 def at(utc):
@@ -121,3 +121,37 @@ def test_today_and_past_are_not_saved(conn):
     for day in (date.today(), date.today() - timedelta(days=3)):
         save_predictions(conn, fixture(home, away, day, (0.5, 0.3, 0.2)))
         assert stored(conn, home, away, day) == []
+
+
+# ---- Kick-off times and bookmakers' odds for the app (database, rolled back) ----
+
+
+def info(conn, home, away, day):
+    return conn.execute("""
+        SELECT kickoff, avg_home, avg_draw, avg_away FROM fixture_info
+        WHERE home_team_id = %s AND away_team_id = %s AND match_date = %s
+    """, (home, away, day)).fetchall()
+
+
+def test_fixture_info_is_saved_then_refreshed(conn):
+    home, away = two_teams(conn)
+    day = date.today() + timedelta(days=30)
+    match = pd.DataFrame([{"Date": day, "Time": "15:00", "home_team_id": home, "away_team_id": away,
+                           "AvgH": 2.10, "AvgD": 3.40, "AvgA": 3.50}])
+    save_fixture_info(conn, match)
+    # The match moves to 17:30 and the home price shortens; this file has no draw price
+    match.loc[0, "Time"], match.loc[0, "AvgH"], match.loc[0, "AvgD"] = "17:30", 1.95, None
+    save_fixture_info(conn, match)
+    rows = info(conn, home, away, day)
+    assert len(rows) == 1
+    kickoff, avg_home, avg_draw, avg_away = rows[0]
+    assert pd.Timestamp(kickoff) == kickoff_utc(match)[0]
+    assert (float(avg_home), float(avg_draw), float(avg_away)) == (1.95, 3.40, 3.50)
+
+
+def test_missing_time_and_odds_are_stored_empty(conn):
+    home, away = two_teams(conn)
+    day = date.today() + timedelta(days=31)
+    save_fixture_info(conn, pd.DataFrame([{"Date": day, "Time": None, "home_team_id": home,
+                                           "away_team_id": away}]))
+    assert info(conn, home, away, day) == [(None, None, None, None)]

@@ -1,19 +1,21 @@
 [theme]
-font = "sans serif"
-baseRadius = "medium"
+# Archivo for text, JetBrains Mono for code: set here too so tables and chart labels use them
+font = "Archivo:https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap"
+codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+baseRadius = "small"
 showSidebarBorder = false
 
 [theme.light]
-primaryColor = "#0b0b0b"
-backgroundColor = "#fbfbfa"
-secondaryBackgroundColor = "#f1f1ef"
-textColor = "#0b0b0b"
+primaryColor = "#0b7a43"
+backgroundColor = "#fafafa"
+secondaryBackgroundColor = "#f4f4f4"
+textColor = "#0e0e0e"
 
 [theme.dark]
-primaryColor = "#ededea"
-backgroundColor = "#0d0d0d"
-secondaryBackgroundColor = "#1a1a19"
-textColor = "#ededea"
+primaryColor = "#52ff9d"
+backgroundColor = "#0e0e0e"
+secondaryBackgroundColor = "#181818"
+textColor = "#f4f4f4"
 
 [client]
 toolbarMode = "minimal"
