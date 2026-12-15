@@ -1,0 +1,21 @@
+# Cloudflare Pages headers for the site.
+# Scripts and styles come only from this site; crests and league logos from TheSportsDB.
+# The sha256 is the one-line inline script in every page's <head> that sets the saved theme
+# before the first paint; change that script and its hash must change too.
+# style-src allows inline styles because the pages set widths and sizes in style attributes.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-V5qJba2Pfl34pHXr5tflSMB61vARUx4poZzLZG+ElkI='; style-src 'self' 'unsafe-inline'; img-src 'self' https://r2.thesportsdb.com; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+  X-Frame-Options: DENY
+
+# Fonts never change under the same name: keep them a year. Styles and scripts keep Cloudflare's
+# default (checked on every visit), so a deploy and the data it expects always arrive together.
+# Rules are not nested: a path matching two rules gets both headers joined, so keep them apart.
+/assets/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The data is rewritten by the hourly workflow: always ask for the latest
+/data/*
+  Cache-Control: no-cache

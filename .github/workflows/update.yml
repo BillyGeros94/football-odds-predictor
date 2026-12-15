@@ -80,7 +80,7 @@ jobs:
       # Tests that need no database run first, so a broken change to the code is
       # caught before anything touches the stored data
       - name: Run code tests
-        run: python -m pytest tests/test_backtest.py tests/test_evaluate.py tests/test_download.py tests/test_check_updates.py tests/test_elo.py tests/test_live_summary.py
+        run: python -m pytest tests/test_backtest.py tests/test_evaluate.py tests/test_download.py tests/test_check_updates.py tests/test_elo.py tests/test_live_summary.py tests/test_export_site.py
 
       - name: Download current season and fixtures
         run: python -m src.download
@@ -154,6 +154,25 @@ jobs:
 
       - name: Simulate the rest of the season
         run: python -m src.simulate
+
+      # The website (web/, on Cloudflare Pages) has no database access: everything it shows
+      # comes from the JSON files written here. A file is rewritten only when its content
+      # changes, so a run with nothing new commits nothing. Each commit redeploys the site.
+      # A failure here stops the run before it is marked done, so the next check tries again.
+      - name: Export the site data
+        run: python -m src.export_site
+
+      - name: Publish the site data
+        run: |
+          git add -A web/data
+          if [ -f results/calibration_final.json ]; then git add results/calibration_final.json; fi
+          if git diff --cached --quiet; then
+            echo "Site data unchanged"
+          else
+            git commit -m "Site data updated $(date -u +'%Y-%m-%d %H:%M') UTC"
+            git pull --rebase
+            git push
+          fi
 
       # Last, and only reached when every step above succeeded: remember these versions
       # as done, so the hourly checks skip them. A failed run saves nothing, so the next

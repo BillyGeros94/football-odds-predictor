@@ -1,0 +1,173 @@
+// Matches (v2 views/upcoming.py): this round day by day, each with the model's chances and its pick lit green;
+// then the matches already under way, and the biggest upset on this date. A row opens the match.
+import { UK, boot, load, esc, slug, crest, dot, reveal, countUp, status, time, dayLong, dayAbbr, reduce } from "./core.js";
+
+boot();
+const PICK = ["Home", "Draw", "Away"];
+const $ = (s) => document.querySelector(s);
+let D, league = sessionStorage.getItem("league") || "all";
+
+function dateRange(days) {
+  const f = new Date(days[0] + "T12:00:00Z"), l = new Date(days[days.length - 1] + "T12:00:00Z");
+  const mon = (d, y) => d.toLocaleString("en-GB", { month: "long", ...(y ? { year: "numeric" } : {}), timeZone: "UTC" });
+  if (f.getUTCMonth() === l.getUTCMonth() && f.getUTCFullYear() === l.getUTCFullYear())
+    return f.getTime() === l.getTime() ? `${f.getUTCDate()} ${mon(f, 1)}` : `${f.getUTCDate()}–${l.getUTCDate()} ${mon(f, 1)}`;
+  return `${f.getUTCDate()} ${mon(f)} – ${l.getUTCDate()} ${mon(l, 1)}`;
+}
+
+function row(m, now) {
+  const kick = m.kickoff ? new Date(m.kickoff) : null;
+  const k = m.p.indexOf(Math.max(...m.p));
+  const [text, cls] = status(kick, now);
+  const past = kick && kick <= now;
+  const id = `${m.date}-${slug(m.home)}-${slug(m.away)}`;
+  const fav = (side) => (k === 0 && side === 0) || (k === 2 && side === 1) ? " fav" : "";
+  const label = `${m.home} v ${m.away}: home ${Math.round(m.p[0] * 100)}%, draw ${Math.round(m.p[1] * 100)}%, ` +
+                `away ${Math.round(m.p[2] * 100)}%. Open the match`;
+  return `<a class="row reveal${past ? " past" : ""}" href="/match/?m=${id}" aria-label="${esc(label)}" data-k="${k}"
+      data-p="${m.p.join(",")}" data-kick="${m.kickoff ?? ""}">
+    <span class="t"><b>${kick ? time(kick) : "TBC"}</b><small class="${cls}">${esc(text)}</small></span>
+    <span class="teams">
+      <span class="tm${fav(0)}">${crest(D.crests, m.home)}<span>${esc(m.home)}</span></span>
+      <span class="tm${fav(1)}">${crest(D.crests, m.away)}<span>${esc(m.away)}</span></span>
+    </span>
+    <span class="bar" aria-hidden="true">${m.p.map((_, j) => `<i class="${j === k ? "on" : ""}"></i>`).join("")}</span>
+    <span class="pv"><b class="num"><span>0</span><s>%</s></b><small>${PICK[k]}</small></span>
+    <span class="go" aria-hidden="true">&gt;</span>
+  </a>`;
+}
+
+// a row arriving: the three chances grow to their widths, then the pick's percentage counts up
+function arrive(el) {
+  const p = el.dataset.p.split(",").map(Number), k = +el.dataset.k;
+  el.querySelectorAll(".bar i").forEach((i, j) => {
+    if (!reduce) i.style.transitionDelay = `${j * 70}ms`;
+    i.style.width = `${(p[j] * 100).toFixed(2)}%`;
+  });
+  countUp(el.querySelector(".pv b span"), p[k] * 100, { ms: 900 });
+}
+
+function roundStrip(ms, now) {
+  const kicks = ms.filter((m) => m.kickoff).map((m) => new Date(m.kickoff)).sort((a, b) => a - b);
+  if (!kicks.length) return "";
+  const next = kicks.find((k) => k > now);
+  const live = (k) => k <= now && now < +k + 115 * 60000;
+  const segs = kicks.map((k) => `<i class="${live(k) ? "live" : k <= now ? "done" : k === next ? "next" : ""}"></i>`).join("");
+  const done = kicks.filter((k) => k <= now).length;
+  const nextText = next ? `${dayAbbr(next)} · ${time(next)} <small>${esc(status(next, now)[0])}</small>` : "Every match has kicked off";
+  return `<div class="round"><div class="k"><p class="lbl">Next kick-off</p><span class="v">${nextText}</span></div>
+    <div class="n"><b class="num">${done}/${kicks.length}</b>kicked off</div>
+    <div class="segs" role="img" aria-label="${done} of ${kicks.length} matches kicked off">${segs}</div></div>`;
+}
+
+function onThisDay(o) {
+  if (!o) return "";
+  const homeWon = o.result === "H";
+  const score = homeWon ? `${o.home_goals}–${o.away_goals}` : `${o.away_goals}–${o.home_goals}`;
+  const line = homeWon ? `${esc(o.home)} beat ${esc(o.away)} <span class="score">${score}</span>`
+                       : `${esc(o.away)} won <span class="score">${score}</span> at ${esc(o.home)}`;
+  const d = new Date(o.date + "T12:00:00Z"), today = new Date();
+  return `<div class="otd reveal"><span class="pair">${crest(D.crests, o.home)}${crest(D.crests, o.away)}</span><div>
+    <p class="lbl">On this day · ${today.getDate()} ${today.toLocaleString("en-GB", { month: "long" })} ${d.getUTCFullYear()}
+    ${o.sample ? '<span class="tag">Sample</span>' : ""}</p>
+    <p>${line} in the ${esc(D.leagues[o.league].name)}: the biggest upset by rating on this date since 2015/16.</p></div></div>`;
+}
+
+function render() {
+  const now = new Date();
+  const shown = D.matches.filter((m) => league === "all" || m.league === league);
+  const started = (m) => m.kickoff && new Date(m.kickoff) <= now;
+  const ahead = shown.filter((m) => !started(m)), past = shown.filter(started);
+  const byDay = new Map();
+  for (const m of ahead.sort((a, b) => (a.kickoff || "z").localeCompare(b.kickoff || "z") || a.home.localeCompare(b.home)))
+    byDay.set(m.date, [...(byDay.get(m.date) || []), m]);
+  let out = "";
+  for (const [day, games] of [...byDay].sort()) {
+    out += `<div class="day reveal"><p class="lbl">${dayLong(new Date(day + "T12:00:00Z"))}</p>
+      <p class="lbl">${games.length} match${games.length === 1 ? "" : "es"}</p></div>` + games.map((m) => row(m, now)).join("");
+  }
+  if (!ahead.length) out += `<p class="none">Every match in this round has kicked off. The next fixtures appear once football-data publishes them.</p>`;
+  if (past.length) {
+    out += `<div class="day reveal"><p class="lbl">Kicked off · results arrive with the next update</p><p class="lbl">${past.length}</p></div>`
+        + past.sort((a, b) => a.kickoff.localeCompare(b.kickoff)).map((m) => row(m, now)).join("");
+  }
+  $(".list").innerHTML = out;
+  reveal(document.querySelectorAll(".list .reveal"), (el) => el.classList.contains("row") && arrive(el));
+}
+
+function switcher() {
+  const opts = [["all", "All matches", null], ...Object.entries(D.leagues).map(([c, l]) => [c, l.name, l.logo])];
+  const box = $(".switch");
+  box.innerHTML = `<span class="knob" aria-hidden="true"></span>` + opts.map(([v, label, logo]) =>
+    `<button type="button" data-v="${v}" aria-pressed="${v === league}">${logo ? `<img src="${esc(logo)}/tiny" alt="" width="20" height="20">` : ""}${esc(label)}</button>`).join("");
+  const knob = box.querySelector(".knob");
+  const place = (instant) => {
+    const b = box.querySelector(`[data-v="${league}"]`);
+    if (instant) knob.style.transition = "none";
+    knob.style.width = `${b.offsetWidth}px`;
+    knob.style.transform = `translateX(${b.offsetLeft}px)`;
+    if (instant) requestAnimationFrame(() => (knob.style.transition = ""));
+  };
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || b.dataset.v === league) return;
+    league = b.dataset.v;
+    sessionStorage.setItem("league", league);
+    box.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    place();
+    const list = $(".list");
+    if (reduce || !document.startViewTransition) return render();
+    document.startViewTransition(render);
+  });
+  place(true);
+  addEventListener("resize", () => place(true));
+  document.fonts?.ready.then(() => place(true));
+}
+
+// the countdowns and the round strip stay right: every 30 seconds, only the words that change
+function tick() {
+  const now = new Date();
+  document.querySelectorAll(".row[data-kick]").forEach((el) => {
+    if (!el.dataset.kick) return;
+    const [text, cls] = status(new Date(el.dataset.kick), now);
+    const s = el.querySelector(".t small");
+    if (s.textContent !== text) { s.textContent = text; s.className = cls; }
+  });
+  const strip = $(".round");
+  if (!strip) return;
+  // update in place, so the segments do not grow in again
+  const fresh = document.createElement("div");
+  fresh.innerHTML = roundStrip(D.matches, now);
+  const f = fresh.firstElementChild;
+  strip.querySelector(".v").innerHTML = f.querySelector(".v").innerHTML;
+  strip.querySelector(".n").innerHTML = f.querySelector(".n").innerHTML;
+  const old = strip.querySelectorAll(".segs i");
+  f.querySelectorAll(".segs i").forEach((i, j) => old[j] && (old[j].className = i.className));
+  strip.querySelector(".segs").setAttribute("aria-label", f.querySelector(".segs").getAttribute("aria-label"));
+}
+
+async function main() {
+  try { D = await load("matches"); }
+  catch { $(".list").innerHTML = `<p class="none">The predictions could not be loaded. Try again in a minute.</p>`; return; }
+  if (!D.matches.length) {
+    $(".title").innerHTML = `<span class="ln"><span>No matches yet${dot(".")}</span></span>`;
+    $(".lede").textContent = "Predictions are published within hours of the next fixtures appearing.";
+    return;
+  }
+  const days = [...new Set(D.matches.map((m) => m.date))].sort();
+  // "weekend" only when every match is Friday to Monday; a midweek match in the list makes it "week"
+  const weekend = days.every((d) => [5, 6, 0, 1].includes(new Date(d + "T12:00:00Z").getUTCDay()));
+  $(".head > .lbl").innerHTML = `<span>${dateRange(days)} · kick-off times are UK time</span>${D.sample ? '<span>Sample data</span>' : ""}`;
+  $(".title").innerHTML = `<span class="ln"><span>This</span></span><span class="ln"><span>${weekend ? "weekend" : "week"}${dot(".")}</span></span>`;
+  $(".round-slot").innerHTML = roundStrip(D.matches, new Date());
+  switcher();
+  render();
+  // the export holds one upset for every calendar day ("MM-DD"), so the line stays right between updates
+  const md = new Intl.DateTimeFormat("en-GB", { timeZone: UK, month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const today = `${md.find((x) => x.type === "month").value}-${md.find((x) => x.type === "day").value}`;
+  const otd = D.on_this_day?.date ? D.on_this_day : D.on_this_day?.[today];
+  document.querySelector(".otd-slot").innerHTML = onThisDay(otd);
+  reveal(document.querySelectorAll(".otd"));
+  setInterval(tick, 30000);
+}
+main();

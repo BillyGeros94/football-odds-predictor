@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Football odds · This week's Premier League and Championship chances</title>
+<meta name="description" content="A model's chances for every Premier League and Championship match, refreshed every hour until kick-off, set against the bookmakers.">
+<meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="icon" href="/assets/favicon.png" type="image/png">
+<link rel="preload" href="/assets/fonts/tektur-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/css/site.css">
+<script type="module" src="/assets/js/matches.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="Football odds: this week's matches">
+      <svg class="mark" viewBox="0 0 30 30" aria-hidden="true"><rect class="bg" width="30" height="30" rx="7"/>
+        <rect class="s" x="5.5" y="8.5" width="19" height="13" rx="1.5"/><path class="s" d="M15 8.5v13"/>
+        <circle class="b" cx="15" cy="15" r="2.1"/></svg>
+      <b>Football odds<i>.</i></b>
+    </a>
+    <nav class="nav" aria-label="Pages">
+      <a href="/" aria-current="page">Matches</a><a href="/record/">Record</a><a href="/table/">Table</a><a href="/how/">How</a>
+    </nav>
+    <button class="theme" type="button" aria-label="Theme"><i></i></button>
+  </div>
+</header>
+<main class="wrap">
+  <section class="head">
+    <p class="lbl"><span>Next fixtures · kick-off times are UK time</span></p>
+    <h1 class="title"><span class="ln"><span>This week<i class="dot">.</i></span></span></h1>
+    <p class="lede">The model's chances for every match, its pick lit green. Predictions refresh every hour until kick-off. Open a match to set it against the bookmakers.</p>
+    <div class="round-slot"></div>
+    <div class="switch" role="group" aria-label="League"></div>
+  </section>
+  <section class="list" aria-live="polite"></section>
+  <div class="otd-slot"></div>
+</main>
+<footer class="foot wrap">
+  <span class="fresh"></span>Fixtures, results and odds: football-data.co.uk ·
+  Crests and league logos: TheSportsDB, shown only to identify the clubs and leagues ·
+  <a href="https://github.com/BillyGeros94/football-odds-predictor">Method and code ↗</a>
+</footer>
+</body>
+</html>
