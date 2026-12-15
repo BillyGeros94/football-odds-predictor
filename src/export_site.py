@@ -392,8 +392,10 @@ def home_shares():
 def final_calibration(metrics):
     """Calibration on the final test, worked out once and kept in results/calibration_final.json.
 
-    It replays src/final_test.py's walk-forward on the matches played up to the day the test ran, so the
-    chart describes the same predictions as metrics.json; later matches never change it.
+    It replays src/final_test.py's walk-forward on the same matches the test scored: the first
+    metrics["matches"] of the final seasons in date order (the test scored every match loaded when it ran,
+    which ended a few days before its run_date, as football-data publishes results with a delay).
+    Later matches never change it.
     """
     if CALIBRATION.exists():
         return json.loads(CALIBRATION.read_text(encoding="utf-8"))
@@ -402,7 +404,9 @@ def final_calibration(metrics):
     from src.features import load_features
 
     features = load_features()
-    features = features[pd.to_datetime(features["match_date"]) <= pd.Timestamp(metrics["run_date"])]
+    tested = features[features["season"].isin(FINAL_SEASONS)].sort_values(["match_date", "match_id"])
+    keep = set(tested["match_id"].head(metrics["matches"]))
+    features = features[~features["season"].isin(FINAL_SEASONS) | features["match_id"].isin(keep)]
     preds = walk_forward(features, FINAL_SEASONS)
     market = market_probs()
     preds = pd.concat([preds, market[market["match_id"].isin(preds["match_id"])]], ignore_index=True)

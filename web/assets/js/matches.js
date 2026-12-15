@@ -149,9 +149,20 @@ function tick() {
 async function main() {
   try { D = await load("matches"); }
   catch { $(".list").innerHTML = `<p class="none">The predictions could not be loaded. Try again in a minute.</p>`; return; }
+  // the export holds one upset for every calendar day ("MM-DD"), so the line stays right between updates
+  const md = new Intl.DateTimeFormat("en-GB", { timeZone: UK, month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const today = `${md.find((x) => x.type === "month").value}-${md.find((x) => x.type === "day").value}`;
+  const otd = D.on_this_day?.date ? D.on_this_day : D.on_this_day?.[today];
+  const showOtd = () => {
+    document.querySelector(".otd-slot").innerHTML = onThisDay(otd);
+    reveal(document.querySelectorAll(".otd"));
+  };
   if (!D.matches.length) {
     $(".title").innerHTML = `<span class="ln"><span>No matches yet${dot(".")}</span></span>`;
     $(".lede").textContent = "Predictions are published within hours of the next fixtures appearing.";
+    $(".switch").remove();   // an empty league switch would show as a stray dot
+    $(".list").remove();     // and the empty list as a tall gap
+    showOtd();
     return;
   }
   const days = [...new Set(D.matches.map((m) => m.date))].sort();
@@ -162,12 +173,7 @@ async function main() {
   $(".round-slot").innerHTML = roundStrip(D.matches, new Date());
   switcher();
   render();
-  // the export holds one upset for every calendar day ("MM-DD"), so the line stays right between updates
-  const md = new Intl.DateTimeFormat("en-GB", { timeZone: UK, month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-  const today = `${md.find((x) => x.type === "month").value}-${md.find((x) => x.type === "day").value}`;
-  const otd = D.on_this_day?.date ? D.on_this_day : D.on_this_day?.[today];
-  document.querySelector(".otd-slot").innerHTML = onThisDay(otd);
-  reveal(document.querySelectorAll(".otd"));
+  showOtd();
   setInterval(tick, 30000);
 }
 main();
