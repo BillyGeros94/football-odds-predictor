@@ -19,3 +19,7 @@
 # The data is rewritten by the hourly workflow: always ask for the latest
 /data/*
   Cache-Control: no-cache
+
+# Link-preview images: redrawn only when the clubs or the design change
+/assets/share/*
+  Cache-Control: public, max-age=86400
