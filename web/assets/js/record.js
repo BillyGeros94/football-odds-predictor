@@ -1,5 +1,5 @@
 // Record (v2 views/live_record.py): every prediction published before kick-off, scored against the results and the
-// bookmakers on the same matches. Match days as dots, cards that turn over, the running log loss, the biggest
+// bookmakers on the same matches. Match days as dots, cards that turn over, the running prediction score (log loss), the biggest
 // disagreements; then the season's earlier matches, predicted walk-forward, kept apart from the live record.
 import { boot, load, esc, crest, dot, reveal, countUp, reduce } from "./core.js";
 
@@ -191,7 +191,7 @@ function chart(box, pts) {
   };
   draw(true);
   let w = box.clientWidth;
-  new ResizeObserver(() => { if (box.clientWidth !== w) { w = box.clientWidth; draw(false); } }).observe(box);
+  new ResizeObserver(() => { if (box.clientWidth && box.clientWidth !== w) { w = box.clientWidth; draw(false); } }).observe(box);
   reveal([box], () => requestAnimationFrame(() => {
     box.querySelector(".lines").classList.add("drawn");
     setTimeout(() => box.querySelector(".lines").classList.add("done"), reduce ? 0 : 2200);
@@ -200,13 +200,13 @@ function chart(box, pts) {
 
 function chartCard(gs) {
   const pts = runningData(gs);
-  const table = `<table class="sr"><caption>Running log loss after each match day</caption><tr><th>Day</th>${SERIES.map((s) => `<th>${s[0]}</th>`).join("")}</tr>` +
+  const table = `<table class="sr"><caption>Prediction score after each match day</caption><tr><th>Day</th>${SERIES.map((s) => `<th>${s[0]}</th>`).join("")}</tr>` +
     pts.map((p) => `<tr><td>${p.d}</td>${p.v.map((v) => `<td>${v.toFixed(4)}</td>`).join("")}</tr>`).join("") + "</table>";
-  return `<section class="card reveal" id="running"><p class="lbl">Running log loss</p><h2 class="h2">How it settles${dot(".")}</h2>
+  return `<section class="card reveal" id="running"><p class="lbl">Prediction score over time</p><h2 class="h2">How it settles${dot(".")}</h2>
     <div class="key">${SERIES.map(([name, , cls]) => `<span><i class="${cls}"></i>${name}</span>`).join("")}</div>
     <div class="chart"><div class="tip" hidden></div></div>${table}
-    <p class="note">The average log loss so far, after each match day, lower is better. Pre-match and closing are the bookmakers'
-    odds before the match and at kick-off. It settles over a few hundred matches; early values move more.</p></section>`;
+    <p class="note">The average prediction score so far, after each match day; lower is better. Pre-match and closing are the
+    bookmakers' odds before the match and at kick-off. It settles over a few hundred matches, so early values move more.</p></section>`;
 }
 
 // ---------- disagreements ----------
@@ -238,6 +238,7 @@ async function main() {
     return;
   }
   const n = live.length, right = live.filter((g) => g.ok).length, fav = live.filter((g) => g.fav).length;
+  const brave = live.filter((g) => g.ok && !g.fav).length;
   const mll = loss(live, "m"), pll = loss(live, "pre");
   const tail = mll < pll ? "Ahead of the bookmakers so far." : mll - pll < 0.01 ? "The market still leads, narrowly." : "The market still leads.";
   $(".head > .lbl").innerHTML = `<span>Live record · ${n} matches, ${dayRange(live)}</span>${D.sample ? `<span title="${esc(D.sample_note || "")}">Sample results</span>` : ""}`;
@@ -247,8 +248,10 @@ async function main() {
 
   const body = $(".body");
   body.innerHTML = `
-    <div class="stats">${stat("Model right", right / n, `${right} of ${n} matches`)}${stat("Favourite right", fav / n, "bookmakers' favourite, same matches")}${stat("To score", D.unscored, "played, result not loaded yet", "int")}</div>
-    ${lossStats(live, [["Log loss", "model · lower is better"], ["Pre-match", "bookmakers, the fairer test"], ["Closing", "bookmakers, with team news"]])}
+    <div class="stats">${stat("Model right", right / n, `${right} of ${n} matches`)}${stat("Favourite right", fav / n, "bookmakers' favourite, same matches")}${D.unscored ? stat("To score", D.unscored, "played, result not in yet", "int")
+      : stat("Bold calls", brave, "right when the bookmakers' favourite was not", "int")}</div>
+    ${lossStats(live, [["Prediction score", "the model · lower is better"], ["Pre-match", "bookmakers' odds, the fairer test"], ["Closing", "bookmakers' odds at kick-off, with team news"]])}
+    <p class="note">The prediction score (log loss) rewards giving the actual result a high chance and punishes confident misses. Lower is better.</p>
     <section class="card reveal"><p class="lbl">Match by match</p><h2 class="h2">Every pick, day by day${dot(".")}</h2><div class="rec" data-set="live"></div></section>
     ${chartCard(live)}
     ${disagreements(live)}
@@ -261,7 +264,7 @@ async function main() {
       <div class="head sub"><p class="lbl"><span>Backtest · ${back.length} matches, ${dayRange(back)}</span><span>Not live</span></p>
       <h2 class="h2 big">Before the live record: <span class="num">${br}</span> of <span class="num">${back.length}</span>. <em>Not live.</em></h2>
       <p class="lede">This season's earlier matches, each predicted walk-forward with only the matches before it, exactly as the live model would have. Nothing here was published before kick-off, so it is kept apart from the record above.</p></div>
-      ${lossStats(back, [["Log loss", "model"], ["Pre-match", "bookmakers"], ["Closing", "bookmakers"]])}
+      ${lossStats(back, [["Prediction score", "the model"], ["Pre-match", "bookmakers' odds"], ["Closing", "bookmakers' odds at kick-off"]])}
       <section class="card reveal"><p class="lbl">Match by match</p><h2 class="h2">The backtest, day by day${dot(".")}</h2><div class="rec" data-set="back"></div></section></section>`);
   }
   record($('.rec[data-set="live"]'), live);

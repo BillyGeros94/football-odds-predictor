@@ -525,7 +525,7 @@ h1.title .big { color: var(--accent); }
   .thd, .trow { grid-template-columns: 16px minmax(0, 1fr) 22px repeat(var(--cols), 34px); gap: 4px; }
   .thd { height: auto; min-height: 42px; padding-block: 6px; line-height: 1.15; }
   .club { font-size: 13px; }
-  .club span { overflow-wrap: anywhere; }
+  .club span { overflow-wrap: break-word; }
   .pc b { font-size: 12.5px; }
 }
 @media (max-width: 440px) {
@@ -664,7 +664,7 @@ h1.title .pct { color: var(--accent); }
 .side .crest, .side .cr0 { width: 92px; height: 92px; transition: filter .6s var(--ease), transform .6s var(--ease); }
 .side:hover .crest { filter: none; transform: scale(1.05) rotate(-3deg); }
 .side b { font: 500 clamp(28px, 4.4vw, 54px)/.95 var(--display); text-transform: uppercase; letter-spacing: -.01em;
-  overflow-wrap: anywhere; }
+  overflow-wrap: break-word; }
 .side small { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .side:hover b { color: var(--accent); }
 .mid { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; color: var(--muted);
@@ -704,7 +704,7 @@ h1.title .pct { color: var(--accent); }
 .pitch.scored { animation: shake .4s ease-out; }
 @keyframes shake { 30% { transform: translateX(2px); } 60% { transform: translateX(-2px); } }
 .stat .pickname { display: block; margin-top: 10px; font: 500 clamp(22px, 3vw, 34px)/1.05 var(--display); text-transform: uppercase;
-  color: var(--accent); overflow-wrap: anywhere; }
+  color: var(--accent); overflow-wrap: break-word; }
 .stat .tag { margin-left: 6px; }
 /* the odds table: two columns of prices */
 .otbl.odds .orow { grid-template-columns: minmax(0, 1fr) 110px 110px; min-width: 0; }
@@ -863,3 +863,70 @@ h1.title .pct { color: var(--accent); }
 
 /* 404 */
 .nf { margin: 30px 0 0; }
+
+/* ---------- between rounds (Matches with no fixtures): the hourly check, the last round, the race ---------- */
+.watch { margin: 30px 0 0; display: flex; align-items: flex-start; line-height: 1.45; gap: 10px; color: var(--muted); font-size: 13px;
+  animation: fade-up .9s var(--ease) .3s both; }
+.watch i { position: relative; width: 8px; height: 8px; margin-top: .45em; border-radius: 50%; background: var(--hi); flex: none; }
+.watch i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--hi);
+  animation: ping 2.4s var(--ease) infinite; }
+@keyframes ping { 0% { transform: scale(1); opacity: .6; } 70%, 100% { transform: scale(3); opacity: 0; } }
+.lastr, .stand { margin-top: 28px; }
+.lastr + .stand { margin-top: 18px; }
+.ldots { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 18px; }
+.ldots i { width: 12px; height: 12px; border-radius: 3px; background: var(--raised); transform: scale(0);
+  transition: transform .5s var(--ease), background-color .4s var(--ease); transition-delay: calc(var(--i) * 35ms); }
+.ldots i.r { background: var(--hi); }
+.lastr.lit .ldots i { transform: none; }
+.calls { list-style: none; margin: 22px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.calls li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center;
+  padding: 12px 0; border-bottom: 1px solid var(--line); }
+.calls .pair { display: flex; }
+.calls .pair .crest, .calls .pair .cr0 { width: 28px; height: 28px; }
+.calls .pair > * + * { margin-left: -8px; }
+.calls li:hover .crest { filter: none; }
+.calls .cl { min-width: 0; }
+.calls .cl b { display: block; font-weight: 600; overflow-wrap: break-word; }
+.calls .cl .num { font-family: var(--display); font-weight: 500; margin: 0 .2em; }
+.calls small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
+.lastr .btn, .stand .btn { margin-top: 22px; }
+.btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line2); text-decoration: none; }
+.btn.ghost:hover { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 4px color-mix(in srgb, var(--hi) 18%, transparent); }
+.btn.ghost span { color: var(--accent); }
+.races { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 34px; margin-top: 20px; }
+.race > .lbl { margin: 0 0 4px; }
+.rr { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(56px, 42%) 4.2em; gap: 12px; align-items: center;
+  padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.rr .crest, .rr .cr0 { width: 26px; height: 26px; }
+.rr:hover .crest { filter: none; }
+.rr > span:not(.rt) { font-weight: 600; line-height: 1.25; overflow-wrap: break-word; }
+.rr .rt { height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden; }
+.rr .rt i { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--faint); transition: width 1s var(--ease); }
+.rr.lead .rt i { background: var(--hi); }
+.rr b { text-align: right; font: 500 20px/1 var(--display); }
+.rr:hover > span:not(.rt) { color: var(--accent); }
+@media (max-width: 760px) { .races { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 440px) {
+  .calls li { grid-template-columns: auto minmax(0, 1fr); }
+  .calls .tag { grid-column: 2; justify-self: start; }
+  .rr { grid-template-columns: auto minmax(0, 1fr) minmax(48px, 34%) 3.6em; gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .ldots i { transform: none; } }
+
+/* the chance bar's three parts size their figure and name to their own width, so a narrow part (a 16% away side on
+   a 320px phone) shrinks to fit instead of cutting the name or touching the edge */
+.plab > div { container-type: inline-size; }
+.plab .pn { white-space: normal; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  line-clamp: 2; line-height: 1.2; overflow-wrap: normal; }
+.plab .tight .pn { visibility: hidden; }
+.plab b { font-size: clamp(15px, min(6vw, 30cqi), 64px); }
+@container (max-width: 80px) { .plab .pn { padding: 0 2px; font-size: min(10.5px, 14cqi); letter-spacing: 0; } }
+
+/* "play a thousand times": each column's name shrinks to its width and may wrap, so Middlesbrough fits a 320px phone */
+.bin { container-type: inline-size; min-width: 0; }
+.bin .n span { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word;
+  font-size: clamp(9px, 11cqi, 12px); line-height: 1.2; }
+@container (max-width: 110px) { .bin .n span { letter-spacing: 0; } }
+/* team form: a long opponent pushes the score onto its own line instead of into the rating column */
+.fo { flex-wrap: wrap; row-gap: 2px; }
+.fo b { flex: none; white-space: nowrap; }

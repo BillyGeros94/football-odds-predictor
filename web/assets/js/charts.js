@@ -14,7 +14,7 @@ function niceTicks(lo, hi, n) {
 function responsive(box, draw) {
   draw(true);
   let w = box.clientWidth;
-  new ResizeObserver(() => { if (box.clientWidth !== w) { w = box.clientWidth; draw(false); } }).observe(box);
+  new ResizeObserver(() => { if (box.clientWidth && box.clientWidth !== w) { w = box.clientWidth; draw(false); } }).observe(box);
 }
 
 function tipAt(box, tip, x, W, html) {

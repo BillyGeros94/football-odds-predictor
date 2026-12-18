@@ -73,6 +73,70 @@ function onThisDay(o) {
     <p>${line} in the ${esc(D.leagues[o.league].name)}: the biggest upset by rating on this date since 2015/16.</p></div></div>`;
 }
 
+// ---------- between rounds: the last round against the picks, the season's leaders, the hourly check ----------
+const argmax = (p) => p.indexOf(Math.max(...p));
+const shortDay = (d, o) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
+
+// the last round: the latest match day and the days just before it, while no day is skipped
+function lastRound(live) {
+  const days = [...new Set(live.map((g) => g.d))].sort();
+  let i = days.length - 1;
+  while (i > 0 && (new Date(days[i]) - new Date(days[i - 1])) / 864e5 <= 1) i--;
+  const keep = new Set(days.slice(i));
+  return live.filter((g) => keep.has(g.d)).map((g) => ({ ...g, k: argmax(g.m), fav: argmax(g.pre) }));
+}
+
+function recap(gs) {
+  const right = gs.filter((g) => g.k === g.r);
+  const first = gs[0].d, last = gs.at(-1).d;
+  const span = first === last ? shortDay(last, { weekday: "long", day: "numeric", month: "long" })
+    : `${shortDay(first, { day: "numeric", ...(first.slice(5, 7) === last.slice(5, 7) ? {} : { month: "long" }) })}–${shortDay(last, { day: "numeric", month: "long" })}`;
+  // the calls worth showing: right against the bookmakers' favourite first, then the most confident right ones
+  const brave = right.filter((g) => g.fav !== g.r).sort((a, b) => a.pre[a.r] - b.pre[b.r]);
+  const sure = right.filter((g) => g.fav === g.r).sort((a, b) => b.m[b.r] - a.m[a.r]);
+  const picks = [...brave, ...sure].slice(0, 3);
+  const side = (g) => (g.k === 0 ? g.h : g.k === 2 ? g.a : "the draw");
+  const line = (g) => `<li class="reveal"><span class="pair">${crest(D.crests, g.h)}${crest(D.crests, g.a)}</span>
+    <span class="cl"><b>${esc(g.h)} <span class="num">${g.hg}–${g.ag}</span> ${esc(g.a)}</b>
+    <small>Picked ${esc(side(g))} at ${Math.round(g.m[g.k] * 100)}%${g.fav !== g.r ? ` · bookmakers gave it ${Math.round(g.pre[g.r] * 100)}%` : ""}</small></span>
+    ${g.fav !== g.r ? '<span class="tag up">Against the market</span>' : ""}</li>`;
+  return `<section class="lastr card reveal"><p class="lbl">Last round · ${esc(span)}</p>
+    <h2 class="h2"><span class="num" data-to="${right.length}">0</span> of <span class="num">${gs.length}</span> called${dot(".")}</h2>
+    <div class="ldots" role="img" aria-label="${right.length} of ${gs.length} picks right">${gs.map((g, i) => `<i class="${g.k === g.r ? "r" : ""}" style="--i:${i}"></i>`).join("")}</div>
+    ${picks.length ? `<ul class="calls">${picks.map(line).join("")}</ul>` : ""}
+    <a class="btn ghost" href="/record/">Every pick so far <span aria-hidden="true">&gt;</span></a></section>`;
+}
+
+function leaders(T) {
+  const blocks = [["E0", "p_title", "Title"], ["E1", "p_promotion", "Top two"]].filter(([lg]) => T.tables[lg]);
+  return `<section class="stand card reveal"><p class="lbl">Where things stand · ${T.n_sims.toLocaleString("en-GB")} simulated seasons</p>
+    <h2 class="h2">The race so far${dot(".")}</h2><div class="races">${blocks.map(([lg, key, what]) => {
+      const top = [...T.tables[lg]].sort((a, b) => b[key] - a[key]).slice(0, 3);
+      return `<div class="race"><p class="lbl">${esc(T.leagues[lg].name)} · ${what}</p>${top.map((r, j) =>
+        `<a class="rr reveal${j ? "" : " lead"}" href="/team/?team=${slug(r.team)}" data-v="${r[key]}">${crest(D.crests, r.team)}<span>${esc(r.team)}</span>
+          <span class="rt" aria-hidden="true"><i></i></span><b class="num"><span>0</span><s>%</s></b></a>`).join("")}</div>`;
+    }).join("")}</div>
+    <a class="btn ghost" href="/table/">Full tables <span aria-hidden="true">&gt;</span></a></section>`;
+}
+
+async function between() {
+  const [R, T, M] = await Promise.all(["record", "table", "meta"].map((n) => load(n).catch(() => null)));
+  const ago = M?.results_to ? shortDay(M.results_to, { weekday: "short", day: "numeric", month: "short" }).replace(",", "") : "";
+  let out = `<p class="watch"><i aria-hidden="true"></i>Checking for new fixtures every hour${ago ? ` · results to ${esc(ago)}` : ""}</p>`;
+  if (R?.live?.length) out += recap(lastRound(R.live));
+  if (T?.tables) out += leaders(T);
+  $(".round-slot").innerHTML = out;
+  reveal(document.querySelectorAll(".round-slot .reveal"), (el) => {
+    const n = el.querySelector(".h2 [data-to]");
+    if (n) { countUp(n, +n.dataset.to, { ms: 1100 }); el.classList.add("lit"); }
+    if (el.classList.contains("rr")) {
+      const v = +el.dataset.v;
+      requestAnimationFrame(() => (el.querySelector(".rt i").style.width = `${v * 100}%`));
+      countUp(el.querySelector("b span"), v * 100, { ms: 1000 });
+    }
+  });
+}
+
 function render() {
   const now = new Date();
   const shown = D.matches.filter((m) => league === "all" || m.league === league);
@@ -158,10 +222,12 @@ async function main() {
     reveal(document.querySelectorAll(".otd"));
   };
   if (!D.matches.length) {
-    $(".title").innerHTML = `<span class="ln"><span>No matches yet${dot(".")}</span></span>`;
-    $(".lede").textContent = "Predictions are published within hours of the next fixtures appearing.";
+    $(".head > .lbl").innerHTML = "<span>Next fixtures · kick-off times are UK time</span>";
+    $(".title").innerHTML = `<span class="ln"><span>Between</span></span><span class="ln"><span>rounds${dot(".")}</span></span>`;
+    $(".lede").textContent = "The next fixtures land here within the hour they are published, each with its chances. Until then: how the last round went, and where the season stands.";
     $(".switch").remove();   // an empty league switch would show as a stray dot
     $(".list").remove();     // and the empty list as a tall gap
+    await between();
     showOtd();
     return;
   }

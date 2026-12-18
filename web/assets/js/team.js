@@ -76,7 +76,7 @@ function eloChart(box, P, team) {
   };
   draw(true);
   let w = box.clientWidth;
-  new ResizeObserver(() => { if (box.clientWidth !== w) { w = box.clientWidth; draw(false); } }).observe(box);
+  new ResizeObserver(() => { if (box.clientWidth && box.clientWidth !== w) { w = box.clientWidth; draw(false); } }).observe(box);
   reveal([box], () => requestAnimationFrame(() => {
     $(".lines", box).classList.add("drawn");
     setTimeout(() => $(".peak", box)?.classList.add("on"), reduce ? 0 : 1700);

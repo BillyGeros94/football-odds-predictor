@@ -43,6 +43,13 @@ function pitch(root, w, k) {
     root.querySelectorAll(".zones > div, .plab > div").forEach((el, i) => (el.style.width = `${w[i % 3]}%`));
     root.querySelectorAll(".plab b span").forEach((b, j) => countUp(b, w[j], { ms: 1100 }));
   }));
+  // a name that cannot fit its part of the bar, even on two lines, is hidden rather than cut (the sides are named above)
+  const fit = new ResizeObserver((es) => es.forEach(({ target: d }) => {
+    const n = d.querySelector(".pn");
+    d.classList.remove("tight");
+    d.classList.toggle("tight", n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1);
+  }));
+  root.querySelectorAll(".plab > div").forEach((d) => fit.observe(d));
   if (reduce) return;
   const ball = $(".ball", root);
   setTimeout(() => {
@@ -103,7 +110,7 @@ function why(rows, m) {
         <span class="wt"><i class="${r.push > 0 ? "h" : "a"}" data-w="${w.toFixed(1)}"></i></span>
         <b class="num">${r.push > 0 ? "+" : ""}${r.push.toFixed(2)}</b></div>`;
     }).join("")}</div>
-    <p class="note">The biggest factor is ${esc(name)}, which favours ${esc(side)}. Bars show each input's push on the odds of a home win against an away win, from the logistic regression half of the model; green favours the home side.</p>`;
+    <p class="note">The biggest factor is ${esc(name)}, which favours ${esc(side)}. Bars show what pushes the prediction each way, towards a home win or an away win; green favours the home side.</p>`;
 }
 
 function headToHead(meets, m) {
