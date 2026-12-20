@@ -72,6 +72,7 @@ def test_level_is_the_typical_gap():
 def test_an_incomplete_season_is_refused(tmp_path):
     rows = old[(old["season"] == "9394") & (old["league"] == "E0")].rename(
         columns={"match_date": "Date", "home": "HomeTeam", "away": "AwayTeam", "home_goals": "FTHG", "away_goals": "FTAG"})
+    rows["Date"] = rows["Date"].dt.strftime("%d/%m/%y")   # as football-data writes them
     path = tmp_path / "E0_9394.csv"
     rows.to_csv(path, index=False)
     assert len(history.read_old_season(path)) == 462
