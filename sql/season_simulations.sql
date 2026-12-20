@@ -1,5 +1,5 @@
 -- season_simulations: each team's chances of every season outcome, from simulating the
--- rest of the season many times (src/simulate.py). Every run is kept, so the app can show
+-- rest of the season many times (src/simulate.py). Every run is kept, so the site can show
 -- how a team's chances changed over the season. All rows of one run share run_at.
 
 CREATE TABLE IF NOT EXISTS season_simulations (

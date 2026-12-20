@@ -115,12 +115,12 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       # Commit this run's predictions, so git's public history timestamps them, and any
-      # new crest links (the app redeploys on push and shows them).
+      # new crest links (the site export below reads them).
       # pull --rebase first, in case someone pushed to main while this run was going.
       - name: Publish new predictions
         run: |
           if [ -d predictions ]; then git add predictions; fi
-          git add app/logos.csv
+          git add data/logos.csv
           if git diff --cached --quiet; then
             echo "No new predictions to publish"
           elif git diff --cached --quiet -- predictions; then

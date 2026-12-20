@@ -91,7 +91,7 @@ def waiting(left, today=None):
 
 
 def summary(record, now=None):
-    """The headline numbers of the live record as a small dict, the same ones the app shows.
+    """The headline numbers of the live record as a small dict, the same ones the site shows.
 
     The portfolio site reads them from results/live_record.json; None means nothing scored yet.
     """

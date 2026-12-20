@@ -6,7 +6,7 @@ without dates. Each remaining match gets probabilities from the same models as
 the live predictions; the rest of the season is then played out N_SIMS times and
 each team's finishing position counted.
 
-Assumptions, also stated in the app:
+Assumptions, also stated in the site:
 - ratings and form stay as they are now for the rest of the season
 - ties on points are broken by current goal difference, then at random
 - points deductions are not included

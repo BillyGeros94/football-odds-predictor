@@ -123,7 +123,7 @@ def test_today_and_past_are_not_saved(conn):
         assert stored(conn, home, away, day) == []
 
 
-# ---- Kick-off times and bookmakers' odds for the app (database, rolled back) ----
+# ---- Kick-off times and bookmakers' odds for the site (database, rolled back) ----
 
 
 def info(conn, home, away, day):

@@ -1,5 +1,5 @@
 -- Kick-off time and the bookmakers' average pre-match odds for each upcoming match, refreshed
--- from fixtures.csv on every run (times can move and odds change until kick-off). The app shows
+-- from fixtures.csv on every run (times can move and odds change until kick-off). The site shows
 -- them; they are never a model input. Kept apart from predictions, so the timestamped record of
 -- what the model said is never touched.
 CREATE TABLE IF NOT EXISTS fixture_info (

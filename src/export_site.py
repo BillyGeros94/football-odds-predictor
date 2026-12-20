@@ -33,7 +33,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "web" / "data"
-LOGOS = ROOT / "app" / "logos.csv"
+LOGOS = ROOT / "data" / "logos.csv"
 METRICS = ROOT / "results" / "metrics.json"
 BACKTEST = ROOT / "results" / "backtest_2627.csv"
 CALIBRATION = ROOT / "results" / "calibration_final.json"
@@ -98,7 +98,7 @@ def demargin(odds):
 
 
 def load_logos(path=LOGOS):
-    """Crest and league logo links from app/logos.csv (built by src/logos.py)."""
+    """Crest and league logo links from data/logos.csv (built by src/logos.py)."""
     teams, leagues = {}, {}
     if path.exists():
         with path.open(encoding="utf-8") as f:
@@ -363,7 +363,7 @@ def read_upcoming():
 
 def why_rows(fixtures):
     """For each upcoming (home, away): how much each input pushes the live model's logistic half towards
-    a home or an away win (the same sums as the old app's explain()). Positive favours the home side."""
+    a home or an away win. Positive favours the home side."""
     from src.features import load_features
     from src.models import LOGISTIC_FEATURES, make_logistic
     from src.predict import build_features

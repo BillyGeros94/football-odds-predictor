@@ -4,7 +4,7 @@ The live record starts with the first match predicted live (21 November 2026). T
 matches before it were already predicted once, in the final test: by models trained only
 on earlier seasons, so they never saw a 2026/27 result. This rebuilds those same
 predictions, one row per match, and saves them next to the results and the market's
-odds, so the app can show the whole season.
+odds, so the site can show the whole season.
 
 The two parts stay separate. Live predictions are committed to git before kick-off; these
 are a backtest, rebuilt afterwards, and are never added into the live record's numbers.

@@ -8,7 +8,7 @@ Steps:
    time (never overwritten)
 5. Export this run's new predictions to predictions/, which the workflow commits
 6. Refresh each match's kick-off time and bookmakers' average odds in fixture_info,
-   for the app to show (never a model input; the predictions themselves are untouched)
+   for the site to show (never a model input; the predictions themselves are untouched)
 
 Run any time before the matches:
     python -m src.predict
@@ -29,7 +29,7 @@ def load_fixtures(path):
     df = pd.read_csv(path, encoding="utf-8-sig")
     df = df[df["Div"].isin(["E0", "E1"])].copy()
     df["Date"] = pd.to_datetime(df["Date"], dayfirst=True, format="mixed").dt.date
-    # The bookmakers' average odds are kept for the app only, when the file has them
+    # The bookmakers' average odds are kept for the site only, when the file has them
     odds = [c for c in ("AvgH", "AvgD", "AvgA") if c in df]
     return df[["Div", "Date", "Time", "HomeTeam", "AwayTeam", *odds]]
 
@@ -268,7 +268,7 @@ if __name__ == "__main__":
         save_predictions(conn, fixtures)
         export_new_predictions(conn, leagues=dict(zip(fixtures["HomeTeam"], fixtures["Div"])),
                                results_up_to=results_up_to)
-        # Times and odds for the app, in a savepoint: a failure here is rolled back on
+        # Times and odds for the site, in a savepoint: a failure here is rolled back on
         # its own and never stops or undoes the predictions saved above
         try:
             with conn.transaction():

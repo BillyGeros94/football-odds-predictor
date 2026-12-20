@@ -1,6 +1,6 @@
-"""Find a crest for every team and a logo for both leagues, and save their links to app/logos.csv.
+"""Find a crest for every team and a logo for both leagues, and save their links to data/logos.csv.
 
-The images come from TheSportsDB (free API key "123"); the app links to them and
+The images come from TheSportsDB (free API key "123"); the site links to them and
 none are stored in this repository. Club crests and league logos belong to the
 clubs and leagues and are shown only to identify them.
 
@@ -26,7 +26,7 @@ from src.db import read_sql
 from src.history import load_archive
 
 API = "https://www.thesportsdb.com/api/v1/json/123"
-OUT = Path("app/logos.csv")
+OUT = Path("data/logos.csv")
 LEAGUE_IDS = {"E0": 4328, "E1": 4329}   # English Premier League, English League Championship
 
 # football-data name → the club's name at TheSportsDB (teams not listed are searched as they are)
