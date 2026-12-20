@@ -226,6 +226,14 @@ function disagreements(gs) {
     ${gs.length} scored matches the model gave it more than the bookmakers did in ${Math.round(share * 100)}% of them.</p></section>`;
 }
 
+// ---------- predictions that are not in the numbers above, and why ----------
+function leftOut(D) {
+  const out = [], s = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  if (D.postponed) out.push(`${s(D.postponed, "predicted match was", "predicted matches were")} postponed and will be scored after the new date.`);
+  if (D.no_odds) out.push(`${s(D.no_odds, "predicted match is", "predicted matches are")} left out because football-data has no bookmakers' odds to compare with.`);
+  return out.length ? `<p class="note">${out.join(" ")}</p>` : "";
+}
+
 // ---------- the page ----------
 async function main() {
   try { D = await load("record"); }
@@ -255,6 +263,7 @@ async function main() {
     <section class="card reveal"><p class="lbl">Match by match</p><h2 class="h2">Every pick, day by day${dot(".")}</h2><div class="rec" data-set="live"></div></section>
     ${chartCard(live)}
     ${disagreements(live)}
+    ${leftOut(D)}
     ${D.superseded ? `<p class="note">${D.superseded} earlier prediction${D.superseded === 1 ? " was" : "s were"} replaced by one made for a rescheduled date; only the latest prediction for each match is scored.</p>` : ""}`;
 
   const back = prep(D.backtest || []);

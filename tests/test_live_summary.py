@@ -13,7 +13,7 @@ _names = ("src.db", "src.evaluate", "src.live_score")
 _before = {n: sys.modules.get(n) for n in _names}
 if _before["src.db"] is None:
     sys.modules["src.db"] = types.SimpleNamespace(read_sql=None)
-from src.live_score import summary, write_summary  # noqa: E402
+from src.live_score import summary, waiting, write_summary  # noqa: E402
 for _n, _m in _before.items():
     if _m is None:
         sys.modules.pop(_n, None)
@@ -60,3 +60,25 @@ def test_written_only_when_numbers_change(tmp_path):
     changed["unscored"] = 0
     assert write_summary(changed, path) is True
     assert json.loads(path.read_text(encoding="utf-8"))["unscored"] == 0
+
+
+def left(*rows):
+    cols = ["created_at", "match_date", "home_team_id", "away_team_id", "results_to"]
+    return pd.DataFrame(rows, columns=cols).assign(season="2627", model="average")
+
+
+def test_a_postponed_match_is_not_waiting_for_a_result():
+    rows = left(
+        ("2026-12-18", "2026-12-19", 1, 2, "2026-12-14"),   # played yesterday, results not in yet
+        ("2026-12-11", "2026-12-12", 3, 4, "2026-12-14"),   # later results are in, so it was not played
+        ("2026-12-18", "2026-12-21", 5, 6, "2026-12-14"))   # still to come
+    assert waiting(rows, today="2026-12-20") == (1, 1)
+
+
+def test_a_match_predicted_again_for_a_new_date_counts_by_that_one():
+    rows = left(
+        ("2026-12-04", "2026-12-05", 1, 2, "2026-12-14"),
+        ("2026-12-18", "2026-12-22", 1, 2, "2026-12-14"))
+    assert waiting(rows, today="2026-12-20") == (0, 0)
+    assert waiting(rows, today="2026-12-23") == (1, 0)
+    assert waiting(rows.head(0)) == (0, 0)

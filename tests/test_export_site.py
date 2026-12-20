@@ -5,7 +5,7 @@ import json
 import pandas as pd
 import pytest
 
-from src.export_site import (demargin, head_to_head, match_id, prune, record_row, reliability_bins,
+from src.export_site import (club_record, demargin, drop_old_playoffs, head_to_head, long_line, match_id, prune, record_row, reliability_bins,
                              slug, table_rows, team_detail, upsets_by_day, write_json)
 
 
@@ -87,6 +87,40 @@ def test_head_to_head_from_the_home_side():
     assert meets == [
         {"date": "2025-08-16", "season": "2526", "home": "Chelsea", "away": "Leeds", "hg": 2, "ag": 0},
         {"date": "2026-11-01", "season": "2627", "home": "Leeds", "away": "Chelsea", "hg": 1, "ag": 1}]
+
+
+def test_play_off_line_starts_at_the_first_run_that_counted_the_right_places():
+    def run(at, total):
+        # six clubs share the league's play-off chances, so each run adds up to its number of places
+        return pd.DataFrame({"run_at": pd.Timestamp(at), "season": "2627", "league": "E1", "team": list("ABCDEF"),
+                             "p_playoffs": [total / 6] * 6})
+    premier = pd.DataFrame({"run_at": pd.Timestamp("2026-12-01T06:00Z"), "season": "2627", "league": "E0",
+                            "team": ["Z"], "p_playoffs": [None]})
+    sims = pd.concat([run("2026-12-01T06:00Z", 4), premier, run("2026-12-21T06:00Z", 6)], ignore_index=True)
+    sims["p_playoffs"] = sims["p_playoffs"].astype(float)
+    out = drop_old_playoffs(sims)
+    a = out[out["team"] == "A"].sort_values("run_at")["p_playoffs"].tolist()
+    assert pd.isna(a[0]) and a[1] == 1.0
+
+    history = out[out["team"] == "A"].assign(p_title=0.1, p_promotion=0.2, p_relegation=0.0)
+    d = team_detail("Leeds", games().assign(league="E1"), history)
+    assert d["chances"]["series"]["Play-offs"] == [None, 1.0]   # missing, never drawn as 0
+    assert d["chances"]["series"]["Down"] == [0.0, 0.0]
+
+
+def test_long_line_meets_the_models_matches():
+    line = long_line(games(), pd.Timestamp("2025-08-01"), shift=38)
+    assert line["old"] == [["2024-08-10", 1548, "E1", "v Hull 2–0"]]
+    assert line["now"] == [1568, 1563, 1574]   # one per match from the model's first season on
+
+
+def test_club_record():
+    r = club_record(games())
+    assert (r["played"], r["won"], r["drawn"], r["lost"]) == (4, 2, 1, 1)
+    assert (r["top_flight"], r["second_tier"]) == (2, 1)
+    assert r["best"]["date"] == "2026-11-08" and (r["best"]["gf"], r["best"]["ga"]) == (3, 1)   # more goals than the 2–0
+    assert r["worst"] == {"date": "2025-08-16", "league": "E0", "venue": "A", "opp": "Chelsea", "gf": 0, "ga": 2}
+    assert club_record(games().head(1))["worst"] is None
 
 
 def test_reliability_bins_drop_small_bins():

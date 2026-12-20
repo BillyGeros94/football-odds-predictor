@@ -28,8 +28,8 @@ PAGES = {
     "match": ("Match", "Home, draw", "or away.",
               "One match: the model's chances against the bookmakers', why it leans the way it does, and both sides' ratings.",
               "bar"),
-    "team": ("44 clubs", "Every club.", "Since 2015/16.",
-             "Each club's rating since 2015/16, its next match, its last ten and how its season chances have moved.",
+    "team": ("44 clubs", "Every club.", "Since 1993/94.",
+             "Each club's rating and results since 1993/94, its next match, its last ten and how its season chances have moved.",
              "clubs"),
     "record": ("Live record", "Every call.", "Scored.",
                "Every prediction published before kick-off, checked against the result and against the bookmakers.",
@@ -69,7 +69,7 @@ h1 em { font-style: normal; color: #52ff9d; }
 .seasons .s i { display: block; height: 18px; border-radius: 3px; background: #4d4d4d; }
 .seasons .s.E0 i { background: #52ff9d; }
 .seasons .s.out i { background: transparent; box-shadow: inset 0 0 0 2px #262626; }
-.seasons .s span { display: block; font: 600 15px/1 "Inter"; letter-spacing: .06em; color: #5f5f5f; margin-top: 10px; }
+.seasons .s span { display: block; width: 0; white-space: nowrap; font: 600 15px/1 "Inter"; letter-spacing: .06em; color: #5f5f5f; margin-top: 10px; }
 .clubs i.pl { background: #52ff9d; }
 .name { position: relative; font: 800 150px/.9 "Tektur"; text-transform: uppercase; margin-top: 70px; white-space: nowrap; }
 .what { position: absolute; left: 64px; bottom: 56px; font: 500 26px/1.4 "Inter"; color: #c4c4c4; }
@@ -99,25 +99,25 @@ def page_card(key, label, line1, line2, lede, extra):
 
 
 def seasons_played(pts):
-    """{season start year: league} from a club's rating history (a season starts in July)."""
+    """{season start year: league} from a club's matches (a season starts in July; 2019/20 ended that month)."""
     out = {}
     for date, _, league, _ in pts:
         year, month = int(date[:4]), int(date[5:7])
-        out[year if month >= 7 else year - 1] = league
+        out[year if month >= 8 or (month == 7 and year != 2020) else year - 1] = league
     return out
 
 
 def team_card(slug, name, league, seasons, years):
     e = html.escape
     blocks = "".join(
-        f'<div class="s {seasons.get(y, "out")}"><i></i><span>{str(y)[2:]}/{str(y + 1)[2:]}</span></div>'
+        f'<div class="s {seasons.get(y, "out")}"><i></i><span>{y if y % 5 == 0 else "&nbsp;"}</span></div>'
         for y in years)
     top = sum(1 for y in years if seasons.get(y) == "E0")
     return (f'<div class="card" id="team-{slug}"><div class="grid"></div>'
             f'<div class="top"><span><span class="dot"></span>{e(LEAGUES[league])}</span><span>Football odds</span></div>'
             f'<div class="name" data-fit>{e(name)}</div>'
             f'<div class="seasons">{blocks}</div>'
-            f'<p class="what"><b>Premier League in {top} of {len(years)} seasons</b> · rating, next match, last ten, season chances</p></div>')
+            f'<p class="what"><b>Premier League in {top} of {len(years)} seasons</b> since 1993/94 · rating, results, season chances</p></div>')
 
 
 def main():
@@ -128,9 +128,9 @@ def main():
     teams = []
     for f in sorted((WEB / "data" / "team").glob("*.json")):
         d = json.loads(f.read_text(encoding="utf-8"))
-        teams.append((f.stem, d["team"], d["league"], seasons_played(d["pts"])))
+        teams.append((f.stem, d["team"], d["league"], seasons_played(d["long"]["old"] + d["pts"])))
     last = max(max(s) for *_, s in teams)
-    years = list(range(2015, last + 1))
+    years = list(range(1993, last + 1))
 
     cards = [page_card(k, *v) for k, v in PAGES.items()] + [team_card(*t, years) for t in teams]
     doc = f"<!DOCTYPE html><html><head><meta charset='utf-8'><style>{CSS}</style></head><body>{''.join(cards)}<script>{FIT}</script></body></html>"

@@ -1,16 +1,16 @@
 // Table (v2 views/season.py): the league table today and each club's chances of every finish, from playing the rest
 // of the season many times with the model. A club opens its team page.
-import { boot, load, esc, slug, crest, dot, reveal, countUp, reduce } from "./core.js";
+import { boot, session, load, esc, slug, crest, dot, reveal, countUp, reduce } from "./core.js";
 
 boot();
 const $ = (s, el = document) => el.querySelector(s);
 // lines under the places that decide something, and what the line means
-const CUTS = { E0: { 4: "Top 4", 17: "Drop zone" }, E1: { 2: "Automatic promotion", 6: "Play-offs", 21: "Drop zone" } };
+const CUTS = { E0: { 4: "Top 4", 17: "Drop zone" }, E1: { 2: "Automatic promotion", 8: "Play-offs", 21: "Drop zone" } };
 const COLUMNS = { E0: [["p_title", "Title"], ["p_top4", "Top 4"], ["p_relegation", "Down"]],
                   E1: [["p_title", "Title"], ["p_promotion", "Top 2"], ["p_playoffs", "Play-offs"], ["p_relegation", "Down"]] };
 const share = (x) => (x <= 0 ? "–" : x < 0.005 ? "<1" : x > 0.995 ? ">99" : `${Math.round(x * 100)}`);
 const shareText = (x) => (x <= 0 ? "none" : `${share(x)}%`);
-let D, league = sessionStorage.getItem("table_league") || "E0";
+let D, league = session.get("table_league") || "E0";
 
 function render() {
   const rows = D.tables[league] || [], cols = COLUMNS[league], cuts = CUTS[league];
@@ -64,7 +64,7 @@ function switcher() {
     const b = e.target.closest("button");
     if (!b || b.dataset.v === league) return;
     league = b.dataset.v;
-    sessionStorage.setItem("table_league", league);
+    session.set("table_league", league);
     box.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
     place();
     if (reduce || !document.startViewTransition) return render();
@@ -88,6 +88,6 @@ async function main() {
   render();
   const run = new Date(D.run_at);
   const when = run.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
-  $(".tnote").textContent = `Simulated ${when} UTC. Each remaining match is played with the model's probabilities. Ratings and form stay as they are now; ties on points are broken by current goal difference, then at random; points deductions are not included; the play-off final is not simulated. Open a club for its rating history and how its chances have moved.`;
+  $(".tnote").textContent = `Simulated ${when} UTC. Each remaining match is played with the model's probabilities. Ratings and form stay as they are now; ties on points are broken by current goal difference, then at random; points deductions are not included; the Championship's play-offs, for the clubs finishing 3rd to 8th, are not simulated. Open a club for its rating history and how its chances have moved.`;
 }
 main();

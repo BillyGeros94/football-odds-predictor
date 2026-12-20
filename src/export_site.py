@@ -10,13 +10,15 @@ Match and team files for matches or teams that are gone are deleted.
 Files written (shapes are what web/assets/js expects):
     meta.json         when the results and the season simulation were last updated (the footer)
     matches.json      upcoming predictions, kick-off, the bookmakers' average odds, and the biggest
-                      upset by rating on every calendar day (the "on this day" line)
+                      upset by rating on every calendar day since 1993/94 (the "on this day" line)
     match/<id>.json   for each upcoming match: why the model leans its way, earlier meetings, both ratings
     record.json       the live record match by match, and this season's backtest
     table.json        the latest season simulation as a table
     how.json          the final test, its calibration, and the home-win share by season
     teams.json        every club this season
-    team/<slug>.json  one club: its rating since 2015/16, its last ten, how its season chances moved
+    team/<slug>.json  one club: its rating since 1993/94, its results, its last ten, how its season chances moved
+
+Results before 2015/16 come from the display-only archive (src/history.py). The model never sees them.
 
 Run:
     python -m src.export_site
@@ -50,6 +52,7 @@ FEATURE_LABELS = {
 # The season chances each league's team page draws, by the name its chart shows
 CHANCES = {"E0": {"Title": "p_title", "Top 4": "p_top4", "Down": "p_relegation"},
            "E1": {"Title": "p_title", "Top 2": "p_promotion", "Play-offs": "p_playoffs", "Down": "p_relegation"}}
+LEFT_OUT = ("unscored", "postponed", "no_odds", "superseded")   # why a prediction is not in the record
 TABLE_CHANCES = ["p_title", "p_top4", "p_promotion", "p_playoffs", "p_relegation"]
 
 
@@ -182,6 +185,55 @@ def table_rows(latest, gd):
     return sorted(rows, key=lambda r: (-r["points"], -r["gd"], r["team"]))
 
 
+def drop_old_playoffs(sims):
+    """Blank the play-off chances of runs that counted the wrong places, so each club's line starts
+    with the first run that counted the season's own (see src.simulate.counts_playoffs)."""
+    from src.simulate import counts_playoffs
+    if sims.empty:
+        return sims
+    sims = sims.copy()
+    for (_, season), run in sims.groupby(["run_at", "season"]):
+        if not counts_playoffs(run["p_playoffs"].sum(min_count=1), season):
+            sims.loc[run.index, "p_playoffs"] = np.nan
+    return sims
+
+
+def club_record(games):
+    """A club's results since 1993/94 in the top two divisions, from its rows of history.by_club()."""
+    won, lost = games["scored"] > games["conceded"], games["scored"] < games["conceded"]
+    margin = games["scored"] - games["conceded"]
+
+    def widest(side, sign):
+        """The widest win or defeat; of equal margins the one with more goals, then the latest."""
+        rows = games.assign(by=sign * margin, goals=games["scored"] + games["conceded"])[side]
+        if rows.empty:
+            return None
+        g = rows.sort_values(["by", "goals", "match_date"]).iloc[-1]
+        return {"date": day(g["match_date"]), "league": g["league"], "venue": g["venue"], "opp": g["opponent"],
+                "gf": int(g["scored"]), "ga": int(g["conceded"])}
+
+    in_top = games[games["league"] == "E0"]
+    return {"played": len(games), "won": int(won.sum()), "lost": int(lost.sum()),
+            "drawn": int(len(games) - won.sum() - lost.sum()),
+            "top_flight": int(in_top["season"].nunique()), "second_tier": int(games["season"].nunique() - in_top["season"].nunique()),
+            "best": widest(won, 1), "worst": widest(lost, -1)}
+
+
+def long_line(games, since, shift=0):
+    """A club's long-run rating for its chart, moved by `shift` to the model's level.
+
+    `old` is every match before the model's data starts (date, rating, league, result); `now` is one
+    rating for each match after that, in the order of the page's own `pts`.
+    """
+    old = games[games["match_date"] < since]
+    return {"old": [[day(g.match_date), round(g.elo_after) + shift, g.league, result_text(g)] for g in old.itertuples()],
+            "now": [round(v) + shift for v in games.loc[games["match_date"] >= since, "elo_after"]]}
+
+
+def result_text(g):
+    return f"{'v' if g.venue == 'H' else 'at'} {g.opponent} {int(g.scored)}–{int(g.conceded)}"
+
+
 def team_detail(team, games, history):
     """One club's page.
 
@@ -191,9 +243,7 @@ def team_detail(team, games, history):
     """
     games = games.sort_values(["match_date", "match_id"])
     league = games["league"].iloc[-1]
-    pts = [[day(g.match_date), num(g.elo_after, 1), g.league,
-            f"{'v' if g.venue == 'H' else 'at'} {g.opponent} {int(g.scored)}–{int(g.conceded)}"]
-           for g in games.itertuples()]
+    pts = [[day(g.match_date), num(g.elo_after, 1), g.league, result_text(g)] for g in games.itertuples()]
     peak = games.loc[games["elo_after"].idxmax()]
     top = games[games["league"] == "E0"]["season"].nunique()
 
@@ -204,7 +254,8 @@ def team_detail(team, games, history):
                        "ga": int(g.conceded), "res": res, "delta": num(g.elo_after - g.elo_before, 1)})
 
     history = history.sort_values("run_at")
-    series = {name: [num(v) or 0.0 for v in history[col]] for name, col in CHANCES.get(league, {}).items()}
+    # a missing chance stays missing: the play-off line starts with the first run that counted 3rd to 8th
+    series = {name: [num(v) for v in history[col]] for name, col in CHANCES.get(league, {}).items()}
     return {"team": team, "league": league, "elo": int(round(float(games["elo_after"].iloc[-1]))),
             "peak": {"elo": int(round(float(peak["elo_after"]))), "date": day(peak["match_date"])},
             "top_flight": int(top), "pts": pts, "last10": last10[::-1],
@@ -270,6 +321,12 @@ ALL_TEAM_MATCHES = """
 """
 
 
+def recent_matches(team_matches):
+    """The stored matches once each, from the home side's rows, as src.history.long_run wants them."""
+    return (team_matches[team_matches["venue"] == "H"]
+            .rename(columns={"team": "home", "opponent": "away", "scored": "home_goals", "conceded": "away_goals"}))
+
+
 def read_team_matches():
     df = query(ALL_TEAM_MATCHES)
     df["match_date"] = pd.to_datetime(df["match_date"])
@@ -277,34 +334,31 @@ def read_team_matches():
 
 
 def read_upcoming():
-    """Predictions from today on, with kick-off (UTC) and the bookmakers' average odds from fixture_info."""
+    """Predictions from today on, with kick-off (UTC) and the bookmakers' average odds from fixture_info.
+
+    A pairing is played once a season, so a match predicted for two dates is listed for the latest
+    prediction only, and not at all once its result is in (the same season rule as sql/live_record.sql).
+    """
     df = query("""
+        WITH latest AS (
+            SELECT DISTINCT ON (season, home_team_id, away_team_id) *
+            FROM (SELECT *, to_char(match_date - INTERVAL '6 months', 'YY') ||
+                            to_char(match_date + INTERVAL '6 months', 'YY') AS season
+                  FROM predictions WHERE model = 'average') s
+            ORDER BY season, home_team_id, away_team_id, created_at DESC
+        )
         SELECT p.match_date, h.name AS home, a.name AS away, p.prob_home, p.prob_draw, p.prob_away,
                f.kickoff, f.avg_home, f.avg_draw, f.avg_away
-        FROM predictions p
+        FROM latest p
         JOIN teams h ON h.team_id = p.home_team_id
         JOIN teams a ON a.team_id = p.away_team_id
         LEFT JOIN fixture_info f USING (match_date, home_team_id, away_team_id)
-        WHERE p.match_date >= CURRENT_DATE AND p.model = 'average'
+        WHERE p.match_date >= CURRENT_DATE
+          AND NOT EXISTS (SELECT 1 FROM matches m WHERE m.season = p.season
+                          AND m.home_team_id = p.home_team_id AND m.away_team_id = p.away_team_id)
         ORDER BY p.match_date, h.name
     """)
     return floats(df, ["prob_home", "prob_draw", "prob_away", "avg_home", "avg_draw", "avg_away"])
-
-
-def read_upsets():
-    from src.elo import expected_home
-    df = query("""
-        SELECT m.match_date, m.league, h.name AS home, a.name AS away, m.home_goals, m.away_goals,
-               m.result, e.home_before, e.away_before
-        FROM matches m
-        JOIN elo_ratings e USING (match_id)
-        JOIN teams h ON h.team_id = m.home_team_id
-        JOIN teams a ON a.team_id = m.away_team_id
-        WHERE m.result <> 'D'
-    """)
-    if df.empty:
-        return {}
-    return upsets_by_day(df, expected_home(df["home_before"].astype(float), df["away_before"].astype(float)))
 
 
 def why_rows(fixtures):
@@ -342,11 +396,12 @@ def why_rows(fixtures):
 
 
 def read_live():
-    """The live record (src/live_score.py) with names, league and score; None while nothing is scored."""
+    """The live record (src/live_score.py) with names, league and score (None while nothing is scored),
+    and how many predictions are left out of it, by reason."""
     from src.live_score import live_scores
     record = live_scores()
     if record is None:
-        return None, 0, 0
+        return None, dict.fromkeys(LEFT_OUT, 0)
     m = record["matches"].copy()
     names = dict(query("SELECT team_id, name FROM teams").values.tolist())
     m["home"], m["away"] = m["home_team_id"].map(names), m["away_team_id"].map(names)
@@ -354,7 +409,7 @@ def read_live():
                    {"ids": [int(i) for i in m["match_id"]]})
     m = m.drop(columns=[c for c in ("league", "home_goals", "away_goals") if c in m]).merge(played, on="match_id")
     rows = sorted((record_row(r) for _, r in m.iterrows()), key=lambda g: (g["d"], g["h"]))
-    return rows, record["unscored"], record["superseded"]
+    return rows, {k: record[k] for k in LEFT_OUT}
 
 
 def read_simulations():
@@ -421,6 +476,7 @@ def final_calibration(metrics):
 # ---------- The export ----------
 
 def export():
+    from src import history
     team_logos, league_logos = load_logos()
     leagues = leagues_block(league_logos)
     changed = []
@@ -430,11 +486,18 @@ def export():
             changed.append(name)
 
     games = read_team_matches()
-    sims = read_simulations()
+    sims = drop_old_playoffs(read_simulations())
     by_team = {t: g for t, g in games.groupby("team")}
     season = games["season"].max()
     this_season = sorted(games.loc[games["season"] == season, "team"].unique())
     league_of = {t: by_team[t]["league"].iloc[-1] for t in this_season}
+
+    # Every match since 1993/94 with the long-run rating, for display only
+    ever = history.long_run(history.load_archive(), recent_matches(games))
+    ever_by_team = {t: g for t, g in history.by_club(ever).groupby("team")}
+    latest_of = lambda rows: pd.Series({t: rows[t]["elo_after"].iloc[-1] for t in this_season})
+    shift = history.level(latest_of(ever_by_team), latest_of(by_team))
+    wins = ever[(ever["result"] != "D") & (ever["match_date"] >= history.SETTLED)]
 
     # Footer: the latest result and the latest simulation
     save("meta", {"results_to": day(games["match_date"].max()),
@@ -455,7 +518,8 @@ def export():
                 "p": [num(r.prob_home), num(r.prob_draw), num(r.prob_away)],
                 "odds": None if pd.isna(r.avg_home) else [num(r.avg_home, 2), num(r.avg_draw, 2), num(r.avg_away, 2)]}
                for r in up.itertuples()]
-    save("matches", {"leagues": leagues, "crests": team_logos, "matches": matches, "on_this_day": read_upsets()})
+    save("matches", {"leagues": leagues, "crests": team_logos, "matches": matches,
+                     "on_this_day": upsets_by_day(wins, history.home_chance(wins))})
 
     why = why_rows([(m["home"], m["away"]) for m in matches])
     ids = set()
@@ -468,15 +532,15 @@ def export():
             ratings[side] = {"elo": None, "history": []} if g is None else {
                 "elo": int(round(float(g["elo_after"].iloc[-1]))),
                 "history": [int(round(v)) for v in g.loc[g["match_date"] >= RATING_SINCE, "elo_after"]]}
-        h2h = head_to_head(by_team[m["home"]], m["home"], m["away"]) if m["home"] in by_team else []
+        h2h = head_to_head(ever_by_team[m["home"]], m["home"], m["away"]) if m["home"] in ever_by_team else []
         save(f"match/{mid}", {"why": why.get((m["home"], m["away"])), "h2h": h2h, "ratings": ratings})
     removed = prune(OUT / "match", ids)
 
     # Record
-    live, unscored, superseded = read_live()
+    live, left_out = read_live()
     back = backtest_rows()
     named = {t for g in (live or []) + back for t in (g["h"], g["a"])}
-    save("record", {"unscored": unscored, "superseded": superseded,
+    save("record", {**left_out,
                     "crests": {t: team_logos[t] for t in sorted(named) if t in team_logos},
                     "live": live or [], "backtest": back})
 
@@ -502,8 +566,10 @@ def export():
     slugs = set()
     for t in this_season:
         slugs.add(slug(t))
-        history = sims[sims["team"] == t] if not sims.empty else pd.DataFrame(columns=["run_at", *TABLE_CHANCES])
-        save(f"team/{slug(t)}", team_detail(t, by_team[t], history))
+        runs = sims[sims["team"] == t] if not sims.empty else pd.DataFrame(columns=["run_at", *TABLE_CHANCES])
+        save(f"team/{slug(t)}", {**team_detail(t, by_team[t], runs),
+                                 "long": long_line(ever_by_team[t], games["match_date"].min(), shift),
+                                 "record": club_record(ever_by_team[t])})
     removed += prune(OUT / "team", slugs)
 
     print(f"Site data: {len(changed)} files written, {len(removed)} removed "

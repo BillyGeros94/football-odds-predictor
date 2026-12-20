@@ -27,6 +27,21 @@ N_SIMS = 10_000
 TEAMS_PER_LEAGUE = {"E0": 20, "E1": 24}
 
 
+def last_playoff_place(season):
+    """The Championship's play-offs take 3rd to 8th from 2026/27; they took 3rd to 6th before."""
+    return 8 if season >= "2627" else 6
+
+
+def counts_playoffs(total, season):
+    """Whether a saved run counted the season's play-off places.
+
+    Every simulated season fills each place once, so the clubs' play-off chances add up to the number
+    of places: 6 for 3rd to 8th, 4 for 3rd to 6th. Runs saved before December 2026 counted 3rd to 6th
+    in a season that uses 3rd to 8th. No Championship in the run (total None) has nothing to count.
+    """
+    return total is None or pd.isna(total) or abs(float(total) - (last_playoff_place(season) - 2)) < 0.1
+
+
 def current_season():
     season = read_sql("SELECT MAX(season) AS s FROM matches").s[0]
     if not str(season).isdigit():   # it goes into SQL below, so make sure it is a season code
@@ -35,14 +50,15 @@ def current_season():
 
 
 def already_simulated(season, matches_played):
-    """True if the latest simulation was for this season with exactly these matches played.
+    """True if the latest simulation was for this season with exactly these matches played
+    and counted the play-off places this season has.
 
     Each run of the workflow (and its backup run) would otherwise add a near-identical
     simulation whenever no new results have arrived, differing only by random noise.
     """
     try:
         last = read_sql("""
-            SELECT season, SUM(played) AS team_games FROM season_simulations
+            SELECT season, SUM(played) AS team_games, SUM(p_playoffs) AS playoffs FROM season_simulations
             WHERE run_at = (SELECT MAX(run_at) FROM season_simulations)
             GROUP BY season
         """)
@@ -50,7 +66,8 @@ def already_simulated(season, matches_played):
         return False
     # Every match counts once for each of its two teams
     return (not last.empty and last.season[0] == season
-            and int(last.team_games[0]) == 2 * matches_played)
+            and int(last.team_games[0]) == 2 * matches_played
+            and counts_playoffs(last.playoffs[0], season))
 
 
 def league_table(played):
@@ -166,7 +183,7 @@ def simulate():
         out["p_title"] = (position == 1).mean(axis=0)
         out["p_top4"] = (position <= 4).mean(axis=0) if league == "E0" else None
         out["p_promotion"] = (position <= 2).mean(axis=0) if league == "E1" else None
-        out["p_playoffs"] = ((position >= 3) & (position <= 6)).mean(axis=0) if league == "E1" else None
+        out["p_playoffs"] = ((position >= 3) & (position <= last_playoff_place(season))).mean(axis=0) if league == "E1" else None
         out["p_relegation"] = (position > expected_teams - 3).mean(axis=0)
         results.append(out)
         print(f"{league}: simulated {len(fixtures)} remaining matches {N_SIMS:,} times")

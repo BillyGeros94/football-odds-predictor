@@ -1,7 +1,7 @@
 // One match (v2 views/match.py), opened from Matches: the model's chances on a pitch, its pick against the
 // bookmakers, a thousand matches played from those chances, why the model leans the way it does, the history and
 // both teams' ratings. ‹ › walk the matches in the order Matches lists them.
-import { boot, load, esc, slug, crest, dot, reveal, countUp, status, time, reduce } from "./core.js";
+import { boot, session, load, esc, slug, crest, dot, reveal, countUp, status, time, reduce } from "./core.js";
 
 boot();
 const $ = (s, el = document) => el.querySelector(s);
@@ -16,7 +16,7 @@ const sampleTag = (on) => (on ? '<span class="tag">Sample</span>' : "");
 const pctB = (v) => `${v}<s>%</s>`;
 
 function neighbours(all, m) {
-  const league = sessionStorage.getItem("league") || "all";
+  const league = session.get("league") || "all";
   const shown = league === "all" || m.league !== league ? all : all.filter((x) => x.league === league);
   const now = Date.now(), started = (x) => (x.kickoff && new Date(x.kickoff) <= now ? 1 : 0);
   const ids = [...shown].sort((a, b) => started(a) - started(b) || (a.kickoff || "z").localeCompare(b.kickoff || "z") || a.home.localeCompare(b.home)).map(idOf);
@@ -114,7 +114,7 @@ function why(rows, m) {
 }
 
 function headToHead(meets, m) {
-  if (!meets.length) return `<p class="lede">First meeting in this data, which covers the Premier League and Championship since 2015/16.</p>`;
+  if (!meets.length) return `<p class="lede">They have not met in the top two divisions since 1993/94.</p>`;
   const last = meets.slice(-10);
   const res = last.map((r) => {
     const [mine, theirs] = r.home === m.home ? [r.hg, r.ag] : [r.ag, r.hg];
@@ -124,10 +124,10 @@ function headToHead(meets, m) {
   const mon = (d) => new Date(d + "T12:00:00Z").toLocaleString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
   const here = meets.filter((r) => r.home === m.home).at(-1);
   const n = meets.length, count = (x) => res.filter((r) => r === x).length;
-  return `<p class="lede">${n} meeting${n === 1 ? "" : "s"} in the Premier League and Championship since 2015/16. The last ${last.length}, from ${esc(m.home)}'s side, oldest first: ${count("W")} won, ${count("D")} drawn, ${count("L")} lost.</p>
+  return `<p class="lede">${n} meeting${n === 1 ? "" : "s"} in the top two divisions since 1993/94. ${n > 1 ? `The last ${last.length}, from` : "From"} ${esc(m.home)}'s side${n > 1 ? ", oldest first" : ""}: ${count("W")} won, ${count("D")} drawn, ${count("L")} lost.</p>
     <div class="hh">${res.map((x, i) => `<span class="hd ${x}" style="--i:${i}" title="${esc(`${last[i].home} ${last[i].hg}–${last[i].ag} ${last[i].away}`)}">${x}</span>`).join("")}</div>
     <div class="hl">${last.slice(-5).reverse().map((r) => `<div class="hr reveal"><span class="num">${mon(r.date)}</span><span>${line(r)}</span></div>`).join("")}</div>
-    ${here ? `<p class="note">Last time at ${esc(m.home)}: ${esc(m.home)} ${here.hg}–${here.ag} ${esc(m.away)}, 20${here.season.slice(0, 2)}/${here.season.slice(2)}.</p>` : ""}`;
+    ${here ? `<p class="note">Last time at ${esc(m.home)}: ${esc(m.home)} ${here.hg}–${here.ag} ${esc(m.away)}, ${here.season >= "90" ? 19 : 20}${here.season.slice(0, 2)}/${here.season.slice(2)}.</p>` : ""}`;
 }
 
 async function main() {
@@ -152,7 +152,7 @@ async function main() {
   });
 
   let X = null;
-  try { X = await load(`match/${want}`); } catch { /* the details file may not exist yet: the page still shows the chances */ }
+  try { X = await load(`match/${want}`); } catch { /* the page still shows the chances, and says the rest is missing */ }
 
   const p = m.p, w = p.map((x) => Math.round(x * 100)), k = p.indexOf(Math.max(...p));
   const L = M.leagues[m.league];
@@ -193,15 +193,17 @@ async function main() {
       <button class="btn" type="button">Play 1,000 matches <span aria-hidden="true">&gt;</span></button></div>
       <div class="bins"></div><p class="verdict-s" aria-live="polite">A favourite is not a certainty. Press play and see how often the pick comes off.</p></section>
 
-    <section class="card reveal"><p class="lbl">Why this prediction ${sampleTag(X_s)}</p><h2 class="h2">What the model weighs${dot(".")}</h2>
-      ${X?.why?.length ? why(X.why, m) : `<p class="lede">No current form found for one of these teams.</p>`}</section>
+    ${X ? `<section class="card reveal"><p class="lbl">Why this prediction ${sampleTag(X_s)}</p><h2 class="h2">What the model weighs${dot(".")}</h2>
+      ${X.why?.length ? why(X.why, m) : `<p class="lede">No current form found for one of these teams.</p>`}</section>
 
-    <section class="card reveal"><p class="lbl">Head to head ${sampleTag(X_s)}</p><h2 class="h2">The history${dot(".")}</h2>${X ? headToHead(X.h2h, m) : ""}</section>
+    <section class="card reveal"><p class="lbl">Head to head ${sampleTag(X_s)}</p><h2 class="h2">The history${dot(".")}</h2>${headToHead(X.h2h, m)}</section>
 
     <section class="card reveal"><p class="lbl">Ratings ${sampleTag(X_s)}</p><h2 class="h2">Where they stand${dot(".")}</h2>
-      <div class="duo">${X ? [["home", m.home], ["away", m.away]].map(([s, t]) => `<a class="tile" href="/team/?team=${slug(t)}" aria-label="${esc(`${t}: rating ${X.ratings[s].elo}. Open the team page`)}">
+      <div class="duo">${[["home", m.home], ["away", m.away]].map(([s, t]) => `<a class="tile" href="/team/?team=${slug(t)}" aria-label="${esc(`${t}: rating ${X.ratings[s].elo}. Open the team page`)}">
         <span class="tn">${crest(M.crests, t)}${esc(t)}</span>${X.ratings[s].elo == null ? `<b class="num">—</b>` : `<b class="num" data-v="${X.ratings[s].elo}">0</b>`}${X.ratings[s].history.length > 1 ? spark(X.ratings[s].history) : ""}
-        <span class="tg">Since 2016 · team page <span aria-hidden="true">&gt;</span></span></a>`).join("") : ""}</div></section>
+        <span class="tg">Since 2016 · team page <span aria-hidden="true">&gt;</span></span></a>`).join("")}</div></section>`
+    : `<section class="card reveal" role="status"><p class="lbl">Reasons, history and ratings</p><h2 class="h2">Not loaded${dot(".")}</h2>
+      <p class="lede">The rest of this match's page could not be loaded. Its chances above are complete. Try again in a minute.</p></section>`}
     <p class="note">Match ${i + 1} of ${ids.length} · use ‹ › or the arrow keys to move between matches.</p>`;
 
   pitch($(".pitch"), p.map((x) => x * 100), k);

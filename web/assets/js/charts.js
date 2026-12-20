@@ -40,14 +40,15 @@ export function lineChart(box, { labels, series, fmt, yfmt, tipLabel = (l) => l,
     const every = Math.max(1, Math.ceil(n / (phone ? 3 : 8)));
     const xt = labels.map((_, i) => i).filter((i) => i % every === 0 || i === n - 1)
       .filter((i, j, a) => j === a.length - 1 || a[a.length - 1] - i >= every * 0.6);
-    const path = (s) => s.values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+    // a missing value breaks the line
+    const path = (s) => s.values.map((v, i) => (v == null ? "" : `${i && s.values[i - 1] != null ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`)).join("");
     box.querySelector("svg")?.remove();
     box.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">
       ${ticks.map((v) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 10}" y="${y(v) + 4}" text-anchor="end">${yfmt(v, phone)}</text>`).join("")}
       ${xt.map((i) => `<text x="${x(i)}" y="${H - 8}" text-anchor="${i === 0 ? "start" : i === n - 1 ? "end" : "middle"}">${esc(labels[i])}</text>`).join("")}
       <line class="cross" y1="${T}" y2="${H - B}" x1="0" x2="0"/>
       <g class="lines${animate ? "" : " drawn done"}">${series.map((s, j) => `<path class="ln ${s.cls}" style="--d:${j * 0.15}s" pathLength="1" d="${path(s)}"/>`).join("")}</g>
-      <g class="pts">${series.map((s) => s.values.map((v, i) => `<circle class="pt ${s.cls}" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3"/>`).join("")).join("")}</g>
+      <g class="pts">${series.map((s) => s.values.map((v, i) => v == null ? "" : `<circle class="pt ${s.cls}" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${s.values[i - 1] == null && s.values[i + 1] == null ? 5 : 3}"/>`).join("")).join("")}</g>
       <g class="hot">${series.map((s) => `<circle class="${s.cls}" r="5"/>`).join("")}</g>
       <rect class="hit" x="${L}" y="0" width="${W - L - R}" height="${H}"/></svg>`);
     const svg = box.querySelector("svg");
@@ -56,9 +57,9 @@ export function lineChart(box, { labels, series, fmt, yfmt, tipLabel = (l) => l,
       const i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left - L) / (W - L - R)) * (n - 1))));
       svg.classList.add("on");
       const c = svg.querySelector(".cross"); c.setAttribute("x1", x(i)); c.setAttribute("x2", x(i));
-      svg.querySelectorAll(".hot circle").forEach((h, j) => { h.setAttribute("cx", x(i)); h.setAttribute("cy", y(series[j].values[i])); });
+      svg.querySelectorAll(".hot circle").forEach((h, j) => { h.setAttribute("cx", x(i)); const v = series[j].values[i]; h.style.display = v == null ? "none" : ""; if (v != null) h.setAttribute("cy", y(v)); });
       tipAt(box, tip, x(i), W, `<p class="lbl">${esc(tipLabel(labels[i]))}</p>` +
-        series.map((s) => `<span><i class="${s.cls}"></i>${esc(s.name)}<b class="num">${fmt(s.values[i])}</b></span>`).join(""));
+        series.map((s) => `<span><i class="${s.cls}"></i>${esc(s.name)}<b class="num">${s.values[i] == null ? "–" : fmt(s.values[i])}</b></span>`).join(""));
     };
     svg.addEventListener("pointermove", show);
     svg.addEventListener("pointerdown", show);

@@ -7,7 +7,7 @@ import { lineChart, barChart, calibration } from "./charts.js";
 boot();
 const $ = (s, el = document) => el.querySelector(s);
 const STEPS = [
-  ["The data", "Results, shots on target and bookmakers' odds for every Premier League and Championship match since 2015/16: over 10,500 matches and 59 teams, refreshed whenever new results arrive."],
+  ["The data", "Results, shots on target and bookmakers' odds for every Premier League and Championship match since 2015/16: over 10,500 matches and 59 teams, refreshed whenever new results arrive. Older results, back to 1993/94, appear only in the clubs' histories; the model never sees them."],
   ["Ratings", "Every team gets one strength rating, updated after each match and shared across both leagues. Bigger wins move it more, and each summer it drifts part of the way back to average."],
   ["The model", "Two models read the rating gap and recent shots on target, and their chances are averaged. Bookmakers' odds are never an input, only the benchmark."],
   ["The test", "Each season was predicted using only the seasons before it. The final test ran once, on {n} matches never used to tune anything, against the bookmakers' closing odds."],

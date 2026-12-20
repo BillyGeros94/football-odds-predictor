@@ -23,6 +23,7 @@ import urllib.request
 from pathlib import Path
 
 from src.db import read_sql
+from src.history import load_archive
 
 API = "https://www.thesportsdb.com/api/v1/json/123"
 OUT = Path("app/logos.csv")
@@ -44,6 +45,12 @@ SEARCH_NAMES = {
     "Barnsley": "Barnsley", "Peterboro": "Peterborough United", "Wycombe": "Wycombe Wanderers",
     "Burton": "Burton Albion", "Milton Keynes Dons": "Milton Keynes Dons", "Reading": "Reading",
     "Blackpool": "Blackpool", "Wrexham": "Wrexham",
+    # only in the results before 2015/16 (src/history.py)
+    "Bradford": "Bradford City", "Colchester": "Colchester United", "Crewe": "Crewe Alexandra",
+    "Doncaster": "Doncaster Rovers", "Grimsby": "Grimsby Town", "Oldham": "Oldham Athletic",
+    "Scunthorpe": "Scunthorpe United", "Southend": "Southend United", "Stockport": "Stockport County",
+    "Swindon": "Swindon Town", "Tranmere": "Tranmere Rovers", "Yeovil": "Yeovil Town",
+    "Wimbledon": "AFC Wimbledon",   # founded by the club's fans in 2002 to carry it on
 }
 
 
@@ -98,7 +105,9 @@ def main(everything=False):
             league = get(f"lookupleague.php?id={league_id}")["leagues"][0]
             links[("league", code)] = league["strBadge"]
 
-    names = read_sql("SELECT name FROM teams ORDER BY name")["name"]
+    names = read_sql("SELECT name FROM teams ORDER BY name")["name"].tolist()
+    if everything:   # the clubs of the older results too; their links are already in the file otherwise
+        names = sorted(set(names) | set(load_archive()["home"]))
     new = [name for name in names if ("team", name) not in links]
     missing = []
     for name in new:

@@ -1,11 +1,11 @@
 // Matches (v2 views/upcoming.py): this round day by day, each with the model's chances and its pick lit green;
 // then the matches already under way, and the biggest upset on this date. A row opens the match.
-import { UK, boot, load, esc, slug, crest, dot, reveal, countUp, status, time, dayLong, dayAbbr, reduce } from "./core.js";
+import { boot, session, ukToday, division, load, esc, slug, crest, dot, reveal, countUp, status, time, dayLong, dayAbbr, reduce } from "./core.js";
 
 boot();
 const PICK = ["Home", "Draw", "Away"];
 const $ = (s) => document.querySelector(s);
-let D, league = sessionStorage.getItem("league") || "all";
+let D, league = session.get("league") || "all";
 
 function dateRange(days) {
   const f = new Date(days[0] + "T12:00:00Z"), l = new Date(days[days.length - 1] + "T12:00:00Z");
@@ -66,11 +66,11 @@ function onThisDay(o) {
   const score = homeWon ? `${o.home_goals}–${o.away_goals}` : `${o.away_goals}–${o.home_goals}`;
   const line = homeWon ? `${esc(o.home)} beat ${esc(o.away)} <span class="score">${score}</span>`
                        : `${esc(o.away)} won <span class="score">${score}</span> at ${esc(o.home)}`;
-  const d = new Date(o.date + "T12:00:00Z"), today = new Date();
+  const d = new Date(o.date + "T12:00:00Z");
   return `<div class="otd reveal"><span class="pair">${crest(D.crests, o.home)}${crest(D.crests, o.away)}</span><div>
-    <p class="lbl">On this day · ${today.getDate()} ${today.toLocaleString("en-GB", { month: "long" })} ${d.getUTCFullYear()}
+    <p class="lbl">On this day · ${d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}
     ${o.sample ? '<span class="tag">Sample</span>' : ""}</p>
-    <p>${line} in the ${esc(D.leagues[o.league].name)}: the biggest upset by rating on this date since 2015/16.</p></div></div>`;
+    <p>${line} in the ${division(o.league, o.date)}: the biggest upset by rating on this date since 1995.</p></div></div>`;
 }
 
 // ---------- between rounds: the last round against the picks, the season's leaders, the hourly check ----------
@@ -176,7 +176,7 @@ function switcher() {
     const b = e.target.closest("button");
     if (!b || b.dataset.v === league) return;
     league = b.dataset.v;
-    sessionStorage.setItem("league", league);
+    session.set("league", league);
     box.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
     place();
     const list = $(".list");
@@ -214,8 +214,7 @@ async function main() {
   try { D = await load("matches"); }
   catch { $(".list").innerHTML = `<p class="none">The predictions could not be loaded. Try again in a minute.</p>`; return; }
   // the export holds one upset for every calendar day ("MM-DD"), so the line stays right between updates
-  const md = new Intl.DateTimeFormat("en-GB", { timeZone: UK, month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-  const today = `${md.find((x) => x.type === "month").value}-${md.find((x) => x.type === "day").value}`;
+  const today = ukToday().slice(5);
   const otd = D.on_this_day?.date ? D.on_this_day : D.on_this_day?.[today];
   const showOtd = () => {
     document.querySelector(".otd-slot").innerHTML = onThisDay(otd);

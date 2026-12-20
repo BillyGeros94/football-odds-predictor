@@ -8,11 +8,21 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&a
 export const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 // ---- data ----
+const loaded = new Map();   // file → its text, to see later whether it has changed
 export async function load(name) {
   const r = await fetch(`/data/${name}.json`, { cache: "no-cache" });
-  if (!r.ok) throw new Error(`${name}: ${r.status}`);
-  return r.json();
+  if (!r.ok) throw Object.assign(new Error(`${name}: ${r.status}`), { missing: r.status === 404 });
+  const text = await r.text(), data = JSON.parse(text);
+  loaded.set(name, text);
+  return data;
 }
+
+// ---- small things kept in the browser; some browsers block storage, and the page must work without it ----
+const keep = (area) => ({
+  get(k) { try { return window[area].getItem(k); } catch { return null; } },
+  set(k, v) { try { v == null ? window[area].removeItem(k) : window[area].setItem(k, v); } catch { /* not remembered */ } },
+});
+export const local = keep("localStorage"), session = keep("sessionStorage");
 
 // ---- theme: device (no setting), then dark, then light ----
 const MODES = ["system", "dark", "light"];
@@ -20,11 +30,11 @@ export function themeButton() {
   const b = document.querySelector(".theme");
   if (!b) return;
   const show = (m) => { b.dataset.mode = m; b.setAttribute("aria-label", `Theme: ${m === "system" ? "as the device" : m}. Change`); };
-  show(localStorage.getItem("theme") || "system");
+  show(MODES.includes(local.get("theme")) ? local.get("theme") : "system");
   b.addEventListener("click", () => {
     const next = MODES[(MODES.indexOf(b.dataset.mode) + 1) % MODES.length];
-    if (next === "system") { localStorage.removeItem("theme"); delete document.documentElement.dataset.theme; }
-    else { localStorage.setItem("theme", next); document.documentElement.dataset.theme = next; }
+    if (next === "system") { local.set("theme", null); delete document.documentElement.dataset.theme; }
+    else { local.set("theme", next); document.documentElement.dataset.theme = next; }
     show(next);
   });
 }
@@ -78,6 +88,16 @@ export const time = (d) => hm.format(d);
 export const dayLong = (d) => dayName.format(d);
 export const dayAbbr = (d) => dayShort.format(d);
 
+// today's date in the UK as YYYY-MM-DD, whatever the visitor's own time zone
+const ymd = new Intl.DateTimeFormat("en-GB", { timeZone: UK, year: "numeric", month: "2-digit", day: "2-digit" });
+export function ukToday(now = new Date()) {
+  const p = Object.fromEntries(ymd.formatToParts(now).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
+// the division's name on a date: the second tier was the First Division until 2004
+export const division = (league, date) => (league === "E0" ? "Premier League" : date < "2004-07-01" ? "First Division" : "Championship");
+
 // countdown to kick-off, or where the match is; "soon" under three hours (v2's status())
 export function status(kick, now = Date.now()) {
   if (!kick) return ["", ""];
@@ -114,4 +134,31 @@ async function freshness() {
   } catch { /* the footer simply goes without dates */ }
 }
 
-export function boot() { themeButton(); topBar(); freshness(); }
+// ---- a page left open: on coming back to it, or every 15 minutes while nobody is using it, look whether its data or
+// the UK date has changed, and reload if so ----
+function stayFresh() {
+  const opened = ukToday();
+  let checked = Date.now(), used = Date.now(), busy = false;
+  const check = async () => {
+    if (busy || document.hidden) return;
+    busy = true;
+    try {
+      let stale = ukToday() !== opened;
+      for (const [name, text] of loaded) {
+        if (stale) break;
+        const r = await fetch(`/data/${name}.json`, { cache: "no-cache" });
+        if (r.ok && (await r.text()) !== text) stale = true;
+      }
+      checked = Date.now();
+      if (stale) location.reload();
+    } catch { /* offline: the next check tries again */ }
+    busy = false;
+  };
+  const back = () => { if (Date.now() - checked > 10 * 60000) check(); };
+  document.addEventListener("visibilitychange", back);
+  addEventListener("pageshow", (e) => e.persisted && back());
+  for (const ev of ["pointerdown", "pointermove", "keydown", "scroll"]) addEventListener(ev, () => (used = Date.now()), { passive: true });
+  setInterval(() => { if (Date.now() - used > 2 * 60000) check(); }, 15 * 60000);
+}
+
+export function boot() { themeButton(); topBar(); freshness(); stayFresh(); }

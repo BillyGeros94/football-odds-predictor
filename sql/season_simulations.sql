@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS season_simulations (
     p_title         NUMERIC(5,4) NOT NULL,
     p_top4          NUMERIC(5,4),              -- Premier League only
     p_promotion     NUMERIC(5,4),              -- Championship only: top 2
-    p_playoffs      NUMERIC(5,4),              -- Championship only: 3rd to 6th
+    p_playoffs      NUMERIC(5,4),              -- Championship only: 3rd to 8th (runs before 20 December 2026: 3rd to 6th)
     p_relegation    NUMERIC(5,4) NOT NULL,     -- bottom 3
     PRIMARY KEY (run_at, team_id)
 );

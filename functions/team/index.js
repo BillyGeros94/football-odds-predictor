@@ -16,12 +16,14 @@ export async function onRequestGet(context) {
   const parts = [name];
   for (const key of HEADLINE[team.league] || []) {
     const p = latest(key);
-    if (p !== null && p >= 0.05) { parts.push(`${key} ${share(p)}%`); break; }
+    if (p != null && p >= 0.05) { parts.push(`${key} ${share(p)}%`); break; }
   }
   if (Number.isFinite(team.elo)) parts.push(`Rating ${Math.round(team.elo)}`);
 
+  // a match already under way stays in the list until its result is in, so only those still to start count
+  const now = Date.now(), today = new Date(now).toISOString().slice(0, 10);
   const next = (matches?.matches || [])
-    .filter((m) => m.home === name || m.away === name)
+    .filter((m) => (m.home === name || m.away === name) && (m.kickoff ? Date.parse(m.kickoff) > now : m.date >= today))
     .sort((a, b) => a.date.localeCompare(b.date) || (a.kickoff || "").localeCompare(b.kickoff || ""))[0];
   let nextText = "";
   if (next) {
@@ -34,9 +36,9 @@ export async function onRequestGet(context) {
   const card = `/assets/share/team/${want}.png`;
   return withPreview(context, {
     title: parts.join(" · "),
-    description: `${leagueName(team.league)}.${nextText} Its rating since 2015/16, its last ten and how its season chances have moved.`,
+    description: `${leagueName(team.league)}.${nextText} Its rating and results since 1993/94, its last ten and how its season chances have moved.`,
     image: (await exists(context, card)) ? card : "/assets/share/team.png",
-    alt: `${name}: ${leagueName(team.league)}, and its divisions season by season since 2015/16`,
+    alt: `${name}: ${leagueName(team.league)}, and its divisions season by season since 1993/94`,
   });
 }
 
