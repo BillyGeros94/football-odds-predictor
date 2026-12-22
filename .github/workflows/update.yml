@@ -6,8 +6,15 @@ on:
     # appear on Friday afternoon) and GitHub can start scheduled runs hours late or skip
     # them, so checking often is the only way not to miss a round. Most checks find
     # nothing new and stop after a few seconds; see the check job below.
+    # In practice GitHub starts only two or three of the 24 runs a day (measured in December
+    # 2026), so a Cloudflare Worker also starts this workflow every hour, with full off.
     - cron: "17 * * * *"
-  workflow_dispatch:   # adds a "Run workflow" button; a manual run always does the full update
+  workflow_dispatch:   # adds a "Run workflow" button
+    inputs:
+      full:
+        description: Do the full update even if there is nothing new
+        type: boolean
+        default: true
 
 permissions:
   actions: write    # for the "keep this schedule enabled" step
@@ -27,9 +34,13 @@ jobs:
     timeout-minutes: 5
     outputs:
       fingerprint: ${{ steps.versions.outputs.fingerprint }}
-      run-update: ${{ github.event_name == 'workflow_dispatch' || steps.versions.outputs.fingerprint == '' || steps.done.outputs.cache-hit != 'true' }}
+      run-update: ${{ inputs.full == true || steps.versions.outputs.fingerprint == '' || steps.done.outputs.cache-hit != 'true' }}
 
     steps:
+      # For the report at the end: when this job began
+      - name: Note the time
+        run: echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v5
 
       - uses: actions/setup-python@v6
@@ -58,6 +69,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/update.yml/enable"
 
+      # Tells the private analytics how this job ended, so a failure or a silence is noticed.
+      # It runs after a failure too, and can never cause one.
+      - name: Report to the analytics
+        if: always()
+        continue-on-error: true
+        env:
+          ANALYTICS_TOKEN: ${{ secrets.ANALYTICS_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -m src.report "hourly check" "${{ job.status }}"
+
   update:
     needs: check
     if: needs.check.outputs.run-update == 'true'
@@ -67,6 +88,10 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
     steps:
+      # For the report at the end: when this job began
+      - name: Note the time
+        run: echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v5
 
       - uses: actions/setup-python@v6
@@ -80,7 +105,7 @@ jobs:
       # Tests that need no database run first, so a broken change to the code is
       # caught before anything touches the stored data
       - name: Run code tests
-        run: python -m pytest tests/test_backtest.py tests/test_evaluate.py tests/test_download.py tests/test_check_updates.py tests/test_elo.py tests/test_live_summary.py tests/test_export_site.py tests/test_history.py tests/test_simulate.py
+        run: python -m pytest tests/test_backtest.py tests/test_evaluate.py tests/test_download.py tests/test_check_updates.py tests/test_elo.py tests/test_live_summary.py tests/test_export_site.py tests/test_history.py tests/test_simulate.py tests/test_report.py
 
       - name: Download current season and fixtures
         run: python -m src.download
@@ -191,3 +216,13 @@ jobs:
         with:
           path: .update-done
           key: football-data-${{ needs.check.outputs.fingerprint }}
+
+      # Tells the private analytics how this job ended, so a failure or a silence is noticed.
+      # It runs after a failure too, and can never cause one.
+      - name: Report to the analytics
+        if: always()
+        continue-on-error: true
+        env:
+          ANALYTICS_TOKEN: ${{ secrets.ANALYTICS_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -m src.report "update" "${{ job.status }}"

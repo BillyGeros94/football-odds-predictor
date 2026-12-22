@@ -1,10 +1,10 @@
 # Cloudflare Pages headers for the site.
-# Scripts and styles come only from this site; crests and league logos from TheSportsDB.
+# Scripts and styles come only from this site; the visit counter (connect-src) is ours, without cookies; crests and league logos from TheSportsDB.
 # The sha256 is the one-line inline script in every page's <head> that sets the saved theme
 # before the first paint; change that script and its hash must change too.
 # style-src allows inline styles because the pages set widths and sizes in style attributes.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-V5qJba2Pfl34pHXr5tflSMB61vARUx4poZzLZG+ElkI='; style-src 'self' 'unsafe-inline'; img-src 'self' https://r2.thesportsdb.com; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-V5qJba2Pfl34pHXr5tflSMB61vARUx4poZzLZG+ElkI='; style-src 'self' 'unsafe-inline'; img-src 'self' https://r2.thesportsdb.com; font-src 'self'; connect-src 'self' https://site-analytics.billymatrix7.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
