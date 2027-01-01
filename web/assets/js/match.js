@@ -87,7 +87,7 @@ function simulator(root, p, k, pick, names) {
         clearInterval(timer);
         btn.firstChild.textContent = "Play again ";
         const won = c[k], v = Math.round(p[k] * 100);
-        out.textContent = won < 500
+        out.textContent = won < 500 && v < 50
           ? `${pick}: ${won} of 1,000. Even as the pick, it failed to happen ${1000 - won} times. At ${v}%, it does not happen more often than it does.`
           : `${pick}: ${won} of 1,000. The model says ${v}%; play again and the count moves around it.`;
       }
