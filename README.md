@@ -2,7 +2,7 @@
 
 Win, draw and loss chances for every Premier League and Championship match, published before kick-off and scored in public against the bookmakers.
 
-**[Open the site → footy-odds.pages.dev](https://footy-odds.pages.dev)**
+**[Open the site → footy.vasilisgerontatis.com](https://footy.vasilisgerontatis.com)**
 
 ![The match page: Chelsea 40%, draw 27%, Aston Villa 33%](docs/match.png)
 
@@ -31,7 +31,7 @@ Lower is better. Calibration error is the average gap between the chance given a
 
 Since November 2026 every prediction is committed to [`predictions/`](predictions/) before kick-off, so the public Git history shows when it was made. After the match it is scored against the bookmakers on the same games, both at the odds available before the match and at the closing odds.
 
-The [Record page](https://footy-odds.pages.dev/record/) has the current figures. By 14 December 2026, 122 matches had been scored, with the model behind the market (log loss 1.0936, against 1.0763 at closing odds), as the final test suggests it should be. That is still too few matches to say more.
+The [Record page](https://footy.vasilisgerontatis.com/record/) has the current figures. By 14 December 2026, 122 matches had been scored, with the model behind the market (log loss 1.0936, against 1.0763 at closing odds), as the final test suggests it should be. That is still too few matches to say more.
 
 ## How it works
 
