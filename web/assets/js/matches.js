@@ -22,17 +22,19 @@ function row(m, now) {
   const past = kick && kick <= now;
   const id = `${m.date}-${slug(m.home)}-${slug(m.away)}`;
   const fav = (side) => (k === 0 && side === 0) || (k === 2 && side === 1) ? " fav" : "";
-  const label = `${m.home} v ${m.away}: home ${Math.round(m.p[0] * 100)}%, draw ${Math.round(m.p[1] * 100)}%, ` +
-                `away ${Math.round(m.p[2] * 100)}%. Open the match`;
-  return `<a class="row reveal${past ? " past" : ""}" href="/match/?m=${id}" aria-label="${esc(label)}" data-k="${k}"
+  // read aloud: the time, the clubs, then the three chances; the bar and the counting figure say the same to the eye
+  const chances = `home ${Math.round(m.p[0] * 100)}%, draw ${Math.round(m.p[1] * 100)}%, away ${Math.round(m.p[2] * 100)}%`;
+  return `<a class="row reveal${past ? " past" : ""}" href="/match/?m=${id}" data-k="${k}"
       data-p="${m.p.join(",")}" data-kick="${m.kickoff ?? ""}">
     <span class="t"><b>${kick ? time(kick) : "TBC"}</b><small class="${cls}">${esc(text)}</small></span>
     <span class="teams">
       <span class="tm${fav(0)}">${crest(D.crests, m.home)}<span>${esc(m.home)}</span></span>
+      <span class="sr">v</span>
       <span class="tm${fav(1)}">${crest(D.crests, m.away)}<span>${esc(m.away)}</span></span>
     </span>
+    <span class="sr">${chances}</span>
     <span class="bar" aria-hidden="true">${m.p.map((_, j) => `<i class="${j === k ? "on" : ""}"></i>`).join("")}</span>
-    <span class="pv"><b class="num"><span>0</span><s>%</s></b><small>${PICK[k]}</small></span>
+    <span class="pv" aria-hidden="true"><b class="num"><span>0</span><s>%</s></b><small>${PICK[k]}</small></span>
     <span class="go" aria-hidden="true">&gt;</span>
   </a>`;
 }
@@ -150,7 +152,7 @@ function render() {
     out += `<div class="day reveal"><p class="lbl">${dayLong(new Date(day + "T12:00:00Z"))}</p>
       <p class="lbl">${games.length} match${games.length === 1 ? "" : "es"}</p></div>` + games.map((m) => row(m, now)).join("");
   }
-  if (!ahead.length) out += `<p class="none">Every match in this round has kicked off. The next fixtures appear once football-data publishes them.</p>`;
+  if (!ahead.length) out += `<p class="none">${shown.length ? "Every match in this round has kicked off." : `No ${esc(D.leagues[league].name)} matches in this round.`} The next fixtures appear once football-data publishes them.</p>`;
   if (past.length) {
     out += `<div class="day reveal"><p class="lbl">Kicked off · results arrive with the next update</p><p class="lbl">${past.length}</p></div>`
         + past.sort((a, b) => a.kickoff.localeCompare(b.kickoff)).map((m) => row(m, now)).join("");
@@ -222,7 +224,7 @@ async function main() {
   };
   if (!D.matches.length) {
     $(".head > .lbl").innerHTML = "<span>Next fixtures · kick-off times are UK time</span>";
-    $(".title").innerHTML = `<span class="ln"><span>Between</span></span><span class="ln"><span>rounds${dot(".")}</span></span>`;
+    $(".title").innerHTML = `<span class="ln"><span>Between</span></span> <span class="ln"><span>rounds${dot(".")}</span></span>`;
     $(".lede").textContent = "The next fixtures land here within the hour they are published, each with its chances. Until then: how the last round went, and where the season stands.";
     $(".switch").remove();   // an empty league switch would show as a stray dot
     $(".list").remove();     // and the empty list as a tall gap
@@ -230,11 +232,12 @@ async function main() {
     showOtd();
     return;
   }
+  if (!D.leagues[league]) league = "all";   // a remembered league that is no longer there
   const days = [...new Set(D.matches.map((m) => m.date))].sort();
   // "weekend" only when every match is Friday to Monday; a midweek match in the list makes it "week"
   const weekend = days.every((d) => [5, 6, 0, 1].includes(new Date(d + "T12:00:00Z").getUTCDay()));
   $(".head > .lbl").innerHTML = `<span>${dateRange(days)} · kick-off times are UK time</span>${D.sample ? '<span>Sample data</span>' : ""}`;
-  $(".title").innerHTML = `<span class="ln"><span>This</span></span><span class="ln"><span>${weekend ? "weekend" : "week"}${dot(".")}</span></span>`;
+  $(".title").innerHTML = `<span class="ln"><span>This</span></span> <span class="ln"><span>${weekend ? "weekend" : "week"}${dot(".")}</span></span>`;
   $(".round-slot").innerHTML = roundStrip(D.matches, new Date());
   switcher();
   render();

@@ -35,6 +35,7 @@
   --line: light-dark(rgba(0, 0, 0, .09), rgba(255, 255, 255, .1));
   --line2: light-dark(rgba(0, 0, 0, .18), rgba(255, 255, 255, .2));
   --accent: light-dark(#0b7a43, #52ff9d);   /* green as text and thin lines (dark green on white for contrast) */
+  --step: light-dark(#8f8f8f, #626262);     /* the large numbers of the steps */
   --hi: #52ff9d;                            /* green as a fill */
   --on: #0e0e0e;                            /* ink on a green fill, always black */
   --display: "Tektur", "Arial Narrow", system-ui, sans-serif;
@@ -42,6 +43,16 @@
   --ease: cubic-bezier(.22, 1, .36, 1);     /* Monodrift's easing, on every move */
   --gut: 20px;
   --wide: 1120px;
+}
+
+/* a browser from before 2024 does not know light-dark() (an iPhone 8 or X stops at iOS 16): the same colours, said the older way */
+@supports not (color: light-dark(#000, #fff)) {
+  :root { --bg: #ffffff; --ink: #0e0e0e; --ink2: #262626; --muted: #5f5f5f; --soft: #f4f4f4; --raised: #e6e6e6; --faint: #c4c4c4;
+    --line: rgba(0, 0, 0, .09); --line2: rgba(0, 0, 0, .18); --accent: #0b7a43; --step: #8f8f8f; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0e0e0e; --ink: #fafafa; --ink2: #c4c4c4; --muted: #8a8a8a; --soft: #161616; --raised: #262626; --faint: #4d4d4d;
+    --line: rgba(255, 255, 255, .1); --line2: rgba(255, 255, 255, .2); --accent: #52ff9d; --step: #626262; } }
+  :root[data-theme="dark"] { --bg: #0e0e0e; --ink: #fafafa; --ink2: #c4c4c4; --muted: #8a8a8a; --soft: #161616; --raised: #262626; --faint: #4d4d4d;
+    --line: rgba(255, 255, 255, .1); --line2: rgba(255, 255, 255, .2); --accent: #52ff9d; --step: #626262; }
 }
 
 /* ---------- base ---------- */
@@ -151,7 +162,7 @@ h1.title em { font-style: normal; background: var(--hi); color: var(--on); paddi
   transform: scaleY(0); transition: transform .35s var(--ease); border-radius: 1px; }
 .row:hover { background: var(--soft); }
 .row:hover::before { transform: scaleY(1); }
-.row.past { opacity: .6; }
+.row.past .bar, .row.past .crest, .row.past .cr0 { opacity: .6; }   /* under way: quieter, and still easy to read */
 .row .t { display: flex; flex-direction: column; gap: 4px; }
 .row .t b { font: 500 19px/1 var(--display); font-variant-numeric: tabular-nums; }
 .row .t small { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -186,7 +197,9 @@ h1.title em { font-style: normal; background: var(--hi); color: var(--on); paddi
 /* rows arrive one after another as they scroll into view */
 .reveal { opacity: 0; transform: translateY(14px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
 .reveal.in { opacity: 1; transform: none; }
-.row.past.in { opacity: .6; }
+.reveal:focus-visible { opacity: 1; transform: none; transition: none; }   /* the Tab key never waits for a row to arrive */
+.row.past .t b, .row.past .pv b, .row.past .tm.fav span { color: color-mix(in srgb, var(--ink) 62%, var(--bg)); }
+.row.past .tm:not(.fav) span { color: var(--muted); }
 
 /* ---------- on this day ---------- */
 .otd { margin-top: 56px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center;
@@ -204,6 +217,7 @@ h1.title em { font-style: normal; background: var(--hi); color: var(--on); paddi
   font-size: 13px; line-height: 1.7; }
 .foot a { color: var(--ink2); border-bottom: 1px solid var(--line2); transition: color .2s, border-color .2s; }
 .foot a:hover { color: var(--ink); border-color: var(--accent); }
+.foot a { position: relative; } .foot a::after { content: ""; position: absolute; inset: -7px 0; }   /* a taller line for the finger; nothing looks different */
 
 /* ---------- screens ---------- */
 @media (max-width: 760px) {
@@ -562,7 +576,7 @@ h1.title .pct { color: var(--accent); }
 .steps { list-style: none; margin: 56px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; }
 .step { position: relative; border-top: 1px solid var(--line2); padding-top: 16px; }
 .step::before { content: ""; position: absolute; left: 0; top: -1px; width: 28px; height: 2px; background: var(--hi); }
-.step .k { display: block; font-size: 40px; line-height: 1; color: var(--faint); transition: color .4s var(--ease); }
+.step .k { display: block; font-size: 40px; line-height: 1; color: var(--step); transition: color .4s var(--ease); }
 .step:hover .k { color: var(--accent); }
 .step .h3 { margin-top: 14px; }
 .step p { margin: 8px 0 0; font-size: 14px; line-height: 1.55; color: var(--ink2); }
@@ -595,6 +609,7 @@ h1.title .pct { color: var(--accent); }
 .cal figcaption { margin-bottom: 8px; }
 .cal svg { display: block; width: 100%; height: auto; overflow: visible; }
 .cal text { font-size: 10px; }
+@media (min-width: 641px) and (max-width: 860px) { .cal text { font-size: 13px; } }   /* three in a row on a phone held sideways: the drawing shrinks, its figures stay readable */
 .cal .diag { stroke: var(--muted); stroke-dasharray: 4 4; }
 .cal .pt { opacity: 1; stroke: var(--soft); stroke-width: 2; }
 .cal .pt:hover { r: 6; }
@@ -970,3 +985,49 @@ h1.title .pct { color: var(--accent); }
 #running { position: relative; overflow: clip; }
 /* the footer waits below the first screen, so it does not jump when a page's data arrives */
 main.wrap { min-height: 100vh; min-height: 100svh; }
+
+/* the narrowest phones (a folded Galaxy, 280 px): the menu clears the mark, the leagues fit their switch, the odds their column */
+@media (max-width: 300px) {
+  .top .wrap { gap: 6px; }
+  .nav { gap: 0; }
+  .nav a { padding: 7px 3px; font-size: 9.5px; letter-spacing: 0; }
+  .switch button { font-size: 9.5px; letter-spacing: 0; padding: 0 2px; }
+  .switch button img { display: none; }
+  .switch.small button { font-size: 9.5px; padding: 0 6px; }
+  .chart text { font-size: 9.5px; }
+  .otbl.odds .orow { grid-template-columns: minmax(0, 1fr) 46px 72px; }
+  .otbl.odds .orow span:first-child { font-size: 13.5px; }
+  .otbl.odds .orow.h { font-size: 9.5px; letter-spacing: .02em; }
+}
+
+/* the league switch before its leagues are there, or when they never come: no stray dot */
+.switch:empty { display: none; }
+
+/* ---------- Windows High Contrast: what is drawn with a background would vanish, so it takes the system's own colours ---------- */
+@media (forced-colors: active) {
+  .segs i, .bar i, .md i, .legend i, .ldots i, .meter i, .split .track i, .pc .tr i, .rt i, .tb i, .gfill, .bin .sq i, .wt i, .wt::before, .wdl i, .wdlk i, .watch i, .theme i, .key i, .key .sw, .tip i, .md.sel small::after,
+  .row .t small::before, .switch .knob, .switch button[aria-pressed="true"], .nav a[aria-current="page"], .hd { forced-color-adjust: none; }
+  .segs i, .bar i, .md i, .legend i, .ldots i, .bin .sq i, .pc .tr i, .tb i, .wt i.a, .wt::before, .wdl .d, .wdlk .d { background: GrayText; }
+  .segs i.done, .segs i.live, .bar i.on, .md i.r, .legend i.r, .ldots i.r, .meter i, .split .track i, .pc.hot .tr i, .rt i, .trn:last-child .tb i, .gfill, .bin.h .sq i, .wt i.h, .wdl .w, .wdlk .w, .watch i,
+  .md.sel small::after, .row .t small::before { background: Highlight; }
+  .wdl .l, .wdlk .l, .legend .sq.E0 { background: CanvasText; }
+  .meter, .split .track, .pc .tr, .rt, .tb, .gtrack { border: 1px solid GrayText; }
+  .nav a[aria-current="page"], .switch .knob, .switch.small button[aria-pressed="true"] { background: Highlight; }
+  .nav a[aria-current="page"], .switch button[aria-pressed="true"] { color: HighlightText; }
+  .theme i, .theme[data-mode="light"] i, .theme[data-mode="dark"] i { background: linear-gradient(90deg, CanvasText 50%, Canvas 50%); border: 1px solid CanvasText; box-shadow: none; }
+  .theme[data-mode="light"] i { transform: rotate(180deg); }
+  .md.sel, .orow.on { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .btn, .btn.ghost { border: 1px solid ButtonText; }
+  .hd { border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
+  .hd.W { background: Highlight; color: HighlightText; }
+}
+
+/* on paper and in a PDF: nothing half faded in or half drawn (core.js lets everything arrive) */
+@media print {
+  :root, :root[data-theme] { color-scheme: light; print-color-adjust: exact; -webkit-print-color-adjust: exact; }       /* ink on white paper, whatever the theme; what a background draws is printed */
+  .top, .thd { position: static; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  .elo .peak { opacity: 1; transform: none; }
+  .fi, .fc { transform: none !important; transform-style: flat; }
+  .flip:not(.on) .bk, .flip.on .fc:not(.bk) { display: none; }
+}

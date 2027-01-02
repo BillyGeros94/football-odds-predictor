@@ -11,7 +11,10 @@ const pct = (x) => `${Math.round(x * 100)}`;
 const loss = (gs, key) => gs.reduce((s, g) => s - Math.log(g[key][g.r]), 0) / gs.length;
 const utc = (d) => new Date(d + "T12:00:00Z");
 const fmt = (d, o) => utc(d).toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
-const dayRange = (gs) => `${fmt(gs[0].d, { day: "numeric", month: "long" })} to ${fmt(gs.at(-1).d, { day: "numeric", month: "long" })}`;
+const dayRange = (gs) => {   // the years only when they differ: 21 November 2026 to 1 January 2027
+  const a = gs[0].d, b = gs.at(-1).d, o = { day: "numeric", month: "long", ...(a.slice(0, 4) === b.slice(0, 4) ? {} : { year: "numeric" }) };
+  return `${fmt(a, o)} to ${fmt(b, o)}`;
+};
 let D;
 
 // every match gets its pick, whether it was right, and the upset mark (bookmakers gave the result under 25%)
@@ -48,10 +51,12 @@ function lossStats(gs, labels) {
 const pickName = (g) => (g.k === 0 ? `${g.h} win` : g.k === 2 ? `${g.a} win` : "Draw");
 const team = (t, sc) => `<span class="fl">${crest(D.crests, t)}<span class="nm">${esc(t)}</span>${sc === undefined ? "" : `<b class="num sc">${sc}</b>`}</span>`;
 
+// what a screen reader says for a card: the pick, and once it is turned over the result
+const said = (g, on) => `${g.h} v ${g.a}. Pick ${pickName(g)}, ${pct(g.m[g.k])}%.` +
+  (on ? ` Final score ${g.hg}–${g.ag}. ${g.ok ? "Called it" : "Missed it"}.` : " Turn over to see the result.");
+
 function flip(g, on) {
-  const lab = `${g.h} v ${g.a}. Pick ${pickName(g)}, ${pct(g.m[g.k])}%.` +
-    (on ? ` Final score ${g.hg}–${g.ag}. ${g.ok ? "Called it" : "Missed it"}.` : " Turn over to see the result.");
-  return `<button type="button" class="flip reveal${on ? " on" : ""}" aria-label="${esc(lab)}"><span class="fi">
+  return `<button type="button" class="flip reveal${on ? " on" : ""}" aria-label="${esc(said(g, on))}"><span class="fi">
     <span class="fc">${team(g.h)}${team(g.a)}<span class="fm"><span>Pick · ${esc(pickName(g))} <b class="num">${pct(g.m[g.k])}<s>%</s></b></span><span class="q">?</span></span></span>
     <span class="fc bk${g.ok ? " ok" : ""}">${team(g.h, g.hg)}${team(g.a, g.ag)}<span class="fm"><span class="v">${g.ok ? "Called it" : "Missed it"} · picked ${SIDE[g.k]}</span>
     ${g.up === null ? "" : `<span class="tag up">Upset · bookmakers gave it ${g.up}%</span>`}</span></span></span></button>`;
@@ -97,13 +102,17 @@ function record(root, gs) {
   // arrow keys walk the days
   map.addEventListener("keydown", (e) => {
     const i = dates.indexOf(sel), j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : -1;
-    if (j < 0 || j >= dates.length || !["ArrowRight", "ArrowLeft"].includes(e.key)) return;
+    if (j < 0 || j >= dates.length || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault(); pickDay(dates[j]); map.querySelector(`[data-md="${dates[j]}"]`).focus();
   });
+  const turn = (c, on, day = sel) => {
+    c.classList.toggle("on", on);
+    c.setAttribute("aria-label", said(games.get(day)[[...deck.querySelectorAll(".flip")].indexOf(c)], on));
+  };
   deck.addEventListener("click", (e) => {
     if (e.target.closest(".btn")) {
       const cards = [...deck.querySelectorAll(".flip:not(.on)")], at = sel;
-      cards.forEach((c, i) => setTimeout(() => c.classList.add("on"), reduce ? 0 : i * 120));
+      cards.forEach((c, i) => setTimeout(() => c.isConnected && turn(c, true, at), reduce ? 0 : i * 120));
       shown.add(at);
       // once they have all turned, the heading gives the day's count and the button goes
       setTimeout(() => {
@@ -115,7 +124,7 @@ function record(root, gs) {
       return;
     }
     const f = e.target.closest(".flip");
-    if (f) f.classList.toggle("on");
+    if (f) turn(f, !f.classList.contains("on"));
   });
   mark(); draw();
   reveal([map], () => map.classList.add("lit"));
@@ -154,9 +163,10 @@ function chart(box, pts) {
     const { t } = niceTicks(lo, hi, phone ? 3 : 4);
     const x = (i) => L + (pts.length < 2 ? (W - L - R) / 2 : (i * (W - L - R)) / (pts.length - 1));
     const y = (v) => T + ((hi - v) * (H - T - B)) / (hi - lo);
-    const every = Math.max(1, Math.ceil(pts.length / (phone ? 3 : 7)));
+    const room = 78 / ((W - L - R) / Math.max(1, pts.length - 1));   // match days a date needs, so two never touch
+    const every = Math.max(1, Math.ceil(pts.length / (phone ? 3 : 7)), Math.ceil(room));
     const xt = pts.map((p, i) => i).filter((i) => i % every === 0 || i === pts.length - 1)
-      .filter((i, j, a) => j === a.length - 1 || a[a.length - 1] - i >= every * 0.6);
+      .filter((i, j, a) => j === a.length - 1 || a[a.length - 1] - i >= room);
     const lines = SERIES.map(([name, , cls], j) =>
       `<path class="ln ${cls}" pathLength="1" d="${pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.v[j]).toFixed(1)}`).join("")}"/>`).join("");
     const marks = SERIES.map(([, , cls], j) => pts.map((p, i) => `<circle class="pt ${cls}" cx="${x(i).toFixed(1)}" cy="${y(p.v[j]).toFixed(1)}" r="3"/>`).join("")).join("");
@@ -220,7 +230,7 @@ function disagreements(gs) {
     <div class="dis">${top.map(({ g, gap, closer }) => `<div class="dr reveal">
       <span class="dd num">${esc(fmt(g.d, { day: "2-digit", month: "short" }))}</span>
       <span class="dm"><span class="ml"><span class="u">${crest(D.crests, g.h)}<span>${esc(g.h)}</span></span><b class="num">${g.hg}–${g.ag}</b><span class="u"><span>${esc(g.a)}</span>${crest(D.crests, g.a)}</span></span>
-        <small>Model ${trio(g.m)} · bookmakers ${trio(g.pre)} · <b class="num">${Math.round(gap)}</b> pts apart</small></span>
+        <small>Model ${trio(g.m)} · bookmakers ${trio(g.pre)} · <b class="num">${Math.round(gap)}</b> pt${Math.round(gap) === 1 ? "" : "s"} apart</small></span>
       <span class="ch${closer ? " m" : ""}">${closer ? "Model" : "Market"}</span></div>`).join("")}</div>
     <p class="note">Chances are home / draw / away; the right column names the side that gave the actual result more. Across all
     ${gs.length} scored matches the model gave it more than the bookmakers did in ${Math.round(share * 100)}% of them.</p></section>`;
@@ -250,7 +260,7 @@ async function main() {
   const mll = loss(live, "m"), pll = loss(live, "pre");
   const tail = mll < pll ? "Ahead of the bookmakers so far." : mll - pll < 0.01 ? "The market still leads, narrowly." : "The market still leads.";
   $(".head > .lbl").innerHTML = `<span>Live record · ${n} matches, ${dayRange(live)}</span>${D.sample ? `<span title="${esc(D.sample_note || "")}">Sample results</span>` : ""}`;
-  $(".title").innerHTML = `<span class="ln"><span><span class="num big" data-to="${right}">0</span> of ${n}</span></span><span class="ln"><span>picks right${dot(".")}</span></span>`;
+  $(".title").innerHTML = `<span class="ln"><span><span class="num big" data-to="${right}">0</span> of ${n}</span></span> <span class="ln"><span>picks right${dot(".")}</span></span>`;
   $(".verdict").innerHTML = `<em>${esc(tail)}</em>`;
   countUp($(".title .big"), right, { ms: 1300 });
 

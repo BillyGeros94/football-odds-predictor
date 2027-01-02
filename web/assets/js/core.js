@@ -9,10 +9,13 @@ export const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").r
 
 // ---- data ----
 const loaded = new Map();   // file → its text, to see later whether it has changed
+// what each file always holds: one without it counts as not loaded, and the page says so
+const HOLDS = { matches: "matches", record: "live", table: "tables", how: "metrics", teams: "teams", match: "why", team: "elo" };
 export async function load(name) {
   const r = await fetch(`/data/${name}.json`, { cache: "no-cache" });
   if (!r.ok) throw Object.assign(new Error(`${name}: ${r.status}`), { missing: r.status === 404 });
-  const text = await r.text(), data = JSON.parse(text);
+  const text = await r.text(), data = JSON.parse(text), part = HOLDS[name.split("/")[0]];
+  if (part && !(data && typeof data === "object" && part in data)) throw new Error(`${name}: no ${part} in it`);
   loaded.set(name, text);
   return data;
 }
@@ -29,7 +32,12 @@ const MODES = ["system", "dark", "light"];
 export function themeButton() {
   const b = document.querySelector(".theme");
   if (!b) return;
-  const show = (m) => { b.dataset.mode = m; b.setAttribute("aria-label", `Theme: ${m === "system" ? "as the device" : m}. Change`); };
+  // the phone's browser bar follows the theme chosen here, not only the device's
+  const bars = [...document.querySelectorAll('meta[name="theme-color"]')].map((el) => [el, el.content]);
+  const show = (m) => {
+    b.dataset.mode = m; b.setAttribute("aria-label", `Theme: ${m === "system" ? "as the device" : m}. Change`);
+    bars.forEach(([el, own]) => { el.content = { dark: "#0e0e0e", light: "#ffffff" }[m] || own; });
+  };
   show(MODES.includes(local.get("theme")) ? local.get("theme") : "system");
   b.addEventListener("click", () => {
     const next = MODES[(MODES.indexOf(b.dataset.mode) + 1) % MODES.length];
@@ -50,6 +58,7 @@ export function topBar() {
 
 // ---- rise into view, in order; run(el) fires once when it arrives ----
 let io;
+const arrive = (el) => { el.classList.add("in"); el._run?.(el); };
 export function reveal(els, run) {
   io ??= new IntersectionObserver((entries) => {
     let n = 0;
@@ -58,15 +67,22 @@ export function reveal(els, run) {
       const el = e.target;
       io.unobserve(el);
       const delay = reduce ? 0 : Math.min(n++, 8) * 55;
-      setTimeout(() => { el.classList.add("in"); el._run?.(el); }, delay);
+      setTimeout(() => arrive(el), delay);
     }
   }, { rootMargin: "0px 0px -6% 0px" });
   for (const el of els) {
-    if (run) el._run = run;
-    if (reduce) { el.classList.add("in"); run?.(el); continue; }
+    el._run = run ?? el._run;
+    if (reduce) { arrive(el); continue; }
     io.observe(el);
   }
 }
+// on paper and in a PDF nothing scrolls into view: whatever still waits arrives at once, its figures at their final value
+addEventListener("beforeprint", () => {
+  const raf = window.requestAnimationFrame;
+  window.requestAnimationFrame = (f) => f(Infinity);
+  for (const el of document.querySelectorAll("main *")) if ("_run" in el && !el.classList.contains("in")) { io.unobserve(el); arrive(el); }
+  window.requestAnimationFrame = raf;
+});
 
 // ---- a number counting up to its value (percentages, scores, ratings) ----
 export function countUp(el, to, { ms = 800, fmt = (v) => Math.round(v) } = {}) {
@@ -140,7 +156,7 @@ function stayFresh() {
   const opened = ukToday();
   let checked = Date.now(), used = Date.now(), busy = false;
   const check = async () => {
-    if (busy || document.hidden) return;
+    if (busy || document.hidden || navigator.onLine === false) return;   // offline, a reload would lose the page
     busy = true;
     try {
       let stale = ukToday() !== opened;

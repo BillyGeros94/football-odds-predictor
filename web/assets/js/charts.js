@@ -37,9 +37,10 @@ export function lineChart(box, { labels, series, fmt, yfmt, tipLabel = (l) => l,
     const n = labels.length;
     const x = (i) => L + (n < 2 ? (W - L - R) / 2 : (i * (W - L - R)) / (n - 1));
     const y = (v) => T + ((hi - v) * (H - T - B)) / (hi - lo);
-    const every = Math.max(1, Math.ceil(n / (phone ? 3 : 8)));
+    const room = 78 / ((W - L - R) / Math.max(1, n - 1));   // steps a label needs, so two never touch
+    const every = Math.max(1, Math.ceil(n / (phone ? 3 : 8)), Math.ceil(room));
     const xt = labels.map((_, i) => i).filter((i) => i % every === 0 || i === n - 1)
-      .filter((i, j, a) => j === a.length - 1 || a[a.length - 1] - i >= every * 0.6);
+      .filter((i, j, a) => j === a.length - 1 || a[a.length - 1] - i >= room);
     // a missing value breaks the line
     const path = (s) => s.values.map((v, i) => (v == null ? "" : `${i && s.values[i - 1] != null ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`)).join("");
     box.querySelector("svg")?.remove();

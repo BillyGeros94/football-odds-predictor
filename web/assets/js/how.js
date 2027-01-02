@@ -36,7 +36,7 @@ async function main() {
   const lastText = `${last.getUTCDate()} ${last.toLocaleString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" })}`;
   const n = M.matches.toLocaleString("en-GB");
 
-  $(".title").innerHTML = `<span class="ln"><span>It closes <span class="num big">0</span><s class="pct">%</s></span></span><span class="ln"><span>of the gap</span></span>`;
+  $(".title").innerHTML = `<span class="ln"><span>It closes <span class="num big">0</span><s class="pct">%</s></span></span> <span class="ln"><span>of the gap</span></span>`;
   countUp($(".title .big"), gap, { ms: 1400 });
   $(".verdict").innerHTML = "<em>to the market.</em>";
   if (D.sample) $(".smp").textContent = "Two charts are samples";
@@ -50,7 +50,7 @@ async function main() {
         <span><b class="num">${f4(loss("market"))}</b>Closing odds<br>with team news and every bet</span></div>
     </div>
     <div class="stats">${stat("Test matches", M.matches, `20${season(first)} to ${lastText}`)}${stat("Seasons tested", M.test_seasons.length, "each predicted from the seasons before it")}${stat("Off by, on average", o.average.calibration_error * 100, `points between its chances and what happened · bookmakers ${(o.market.calibration_error * 100).toFixed(1)}`, 1)}</div>
-    <ol class="steps">${STEPS.map(([h, p], i) => `<li class="step reveal"><span class="k num">0${i + 1}</span><div><h3 class="h3">${h}</h3><p>${esc(p.replace("{n}", n))}</p></div></li>`).join("")}</ol>
+    <ol class="steps">${STEPS.map(([h, p], i) => `<li class="step reveal"><span class="k num">0${i + 1}</span><div><h2 class="h3">${h}</h2><p>${esc(p.replace("{n}", n))}</p></div></li>`).join("")}</ol>
     <p class="note">It does not beat the bookmakers, which was expected: closing odds carry team news, line-ups and the money of everyone betting. What it does is stay honest: when it says 60%, the outcome happens about 60% of the time.</p>
 
     <section class="card reveal"><p class="lbl">By season · prediction score, lower is better</p><h2 class="h2">Season by season${dot(".")}</h2>

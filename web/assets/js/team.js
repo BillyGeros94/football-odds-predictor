@@ -171,10 +171,11 @@ function nextMatch(M, team) {
   return `<div class="day reveal"><p class="lbl">${playing ? "Playing now" : "Next match"}</p><p class="lbl">${esc(day)}</p></div>
     <a class="row reveal" href="/match/?m=${m.date}-${slug(m.home)}-${slug(m.away)}" data-k="${k}" data-p="${m.p.join(",")}">
       <span class="t"><b>${kick ? time(kick) : "TBC"}</b><small class="${cls}">${esc(text)}</small></span>
-      <span class="teams"><span class="tm${fav(0)}">${crest(M.crests, m.home)}<span>${esc(m.home)}</span></span>
+      <span class="teams"><span class="tm${fav(0)}">${crest(M.crests, m.home)}<span>${esc(m.home)}</span></span> <span class="sr">v</span>
         <span class="tm${fav(1)}">${crest(M.crests, m.away)}<span>${esc(m.away)}</span></span></span>
+      <span class="sr">${m.p.map((v, j) => `${["home", "draw", "away"][j]} ${Math.round(v * 100)}%`).join(", ")}</span>
       <span class="bar" aria-hidden="true">${m.p.map((_, j) => `<i class="${j === k ? "on" : ""}"></i>`).join("")}</span>
-      <span class="pv"><b class="num"><span>0</span><s>%</s></b><small>${["Home", "Draw", "Away"][k]}</small></span>
+      <span class="pv" aria-hidden="true"><b class="num"><span>0</span><s>%</s></b><small>${["Home", "Draw", "Away"][k]}</small></span>
       <span class="go" aria-hidden="true">&gt;</span></a>`;
 }
 
@@ -200,7 +201,7 @@ async function main() {
     <div class="stats">
       <div class="stat reveal" data-v="${D.elo}"><span class="lbl">Rating now</span><b class="num"><span>0</span></b><small>Elo, after the last match</small></div>
       <div class="stat reveal best-v" data-v="${D.peak.elo}"><span class="lbl">Peak</span><b class="num"><span>0</span></b><small>${esc(fmtDay(D.peak.date, { month: "long", year: "numeric" }))}, since 2015/16</small></div>
-      <div class="stat reveal" data-v="${D.record?.top_flight ?? D.top_flight}"><span class="lbl">Premier League</span><b class="num"><span>0</span></b><small>seasons since ${D.record ? "1993/94" : "2015/16"}</small></div>
+      <div class="stat reveal" data-v="${D.record?.top_flight ?? D.top_flight}"><span class="lbl">Premier League</span><b class="num"><span>0</span></b><small>season${(D.record?.top_flight ?? D.top_flight) === 1 ? "" : "s"} since ${D.record ? "1993/94" : "2015/16"}</small></div>
     </div>
     ${ratingCard(lines)}
     ${M ? nextMatch(M, team) : ""}

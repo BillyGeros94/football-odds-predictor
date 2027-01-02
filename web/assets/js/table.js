@@ -27,7 +27,7 @@ function render() {
     const pos = i + 1;
     const chances = cols.map(([c, n]) => `${n} ${shareText(r[c])}`).join(", ");
     const row = `<a class="trow reveal" href="/team/?team=${slug(r.team)}" style="--cols:${cols.length}"
-        aria-label="${esc(`${pos}. ${r.team}, ${r.points} points. ${chances}. Open the team page`)}">
+        aria-label="${esc(`${pos}. ${r.team}, ${r.points} point${r.points === 1 ? "" : "s"}. ${chances}. Open the team page`)}">
       <span class="pos num">${pos}</span>
       <span class="club">${crest(D.crests, r.team)}<span>${esc(r.team)}</span></span>
       <span class="n wide num">${r.played}</span><span class="n wide num">${r.gd > 0 ? "+" : ""}${r.gd}</span>

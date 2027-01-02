@@ -43,11 +43,12 @@ function pitch(root, w, k) {
     root.querySelectorAll(".zones > div, .plab > div").forEach((el, i) => (el.style.width = `${w[i % 3]}%`));
     root.querySelectorAll(".plab b span").forEach((b, j) => countUp(b, w[j], { ms: 1100 }));
   }));
-  // a name that cannot fit its part of the bar, even on two lines, is hidden rather than cut (the sides are named above)
+  // a name that cannot fit its part of the bar, even on two lines, or only too small to read, is hidden rather than cut
+  // (the sides are named above)
   const fit = new ResizeObserver((es) => es.forEach(({ target: d }) => {
     const n = d.querySelector(".pn");
     d.classList.remove("tight");
-    d.classList.toggle("tight", n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1);
+    d.classList.toggle("tight", n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1 || parseFloat(getComputedStyle(n).fontSize) < 7);
   }));
   root.querySelectorAll(".plab > div").forEach((d) => fit.observe(d));
   if (reduce) return;
@@ -146,7 +147,8 @@ async function main() {
   const go = (j) => `/match/?m=${ids[(j + ids.length) % ids.length]}`;
   $(".pager").innerHTML = `<a href="${go(i - 1)}" aria-label="Previous match">‹</a><span class="num">${i + 1}/${ids.length}</span><a href="${go(i + 1)}" aria-label="Next match">›</a>`;
   addEventListener("keydown", (e) => {
-    if (e.target.closest("input, textarea, button")) return;
+    // Alt+← and the like are the browser's own ("back")
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target.closest("input, textarea, button")) return;
     if (e.key === "ArrowLeft") location.href = go(i - 1);
     if (e.key === "ArrowRight") location.href = go(i + 1);
   });
@@ -162,10 +164,10 @@ async function main() {
   document.title = `Football odds · ${m.home} v ${m.away}`;
 
   $(".duel").innerHTML = `
-    <a class="side" href="/team/?team=${slug(m.home)}" aria-label="${esc(m.home)}: open the team page">${crest(M.crests, m.home)}<b>${esc(m.home)}</b><small>Home</small></a>
+    <a class="side" href="/team/?team=${slug(m.home)}" aria-label="${esc(m.home)}, home. Open the team page">${crest(M.crests, m.home)}<b>${esc(m.home)}</b> <small>Home</small></a>
     <div class="mid"><img src="${esc(L.logo)}/tiny" alt="${esc(L.name)}" width="26" height="26"><span class="k num">${kick ? time(kick) : "TBC"}</span>
       <span>${esc(day)}</span><span class="st ${status(kick)[1]}">${esc(status(kick)[0])}</span></div>
-    <a class="side" href="/team/?team=${slug(m.away)}" aria-label="${esc(m.away)}: open the team page">${crest(M.crests, m.away)}<b>${esc(m.away)}</b><small>Away</small></a>
+    <a class="side" href="/team/?team=${slug(m.away)}" aria-label="${esc(m.away)}, away. Open the team page">${crest(M.crests, m.away)}<b>${esc(m.away)}</b> <small>Away</small></a>
     <h1 class="sr">${esc(m.home)} v ${esc(m.away)}, ${esc(L.name)}</h1>`;
 
   const market = bookmakers(m.odds);
@@ -181,7 +183,7 @@ async function main() {
     <div class="stats">
       <div class="stat reveal pickstat"><span class="lbl">The pick</span><b class="pickname">${esc(pick)}</b><small>model ${w[k]}%</small></div>
       <div class="stat reveal"><span class="lbl">Bookmakers ${sampleTag(M.odds_sample)}</span><b class="num">${market ? pctB(Math.round(market[k] * 100)) : "—"}</b><small>same outcome, margin taken out</small></div>
-      <div class="stat reveal${edge > 0 ? " best" : ""}"><span class="lbl">Difference</span><b class="num">${edge === null ? "—" : `${edge > 0 ? "+" : ""}${edge} pts`}</b><small>${edge === null ? "no odds yet" : edge > 0 ? "the model rates it higher" : edge < 0 ? "the market rates it higher" : "the same"}</small></div>
+      <div class="stat reveal${edge > 0 ? " best" : ""}"><span class="lbl">Difference</span><b class="num">${edge === null ? "—" : `${edge > 0 ? "+" : ""}${edge} pt${Math.abs(edge) === 1 ? "" : "s"}`}</b><small>${edge === null ? "no odds yet" : edge > 0 ? "the model rates it higher" : edge < 0 ? "the market rates it higher" : "the same"}</small></div>
     </div>
 
     <section class="card reveal"><p class="lbl">Odds ${sampleTag(M.odds_sample)}</p><h2 class="h2">The model's price <em>and the market's${dot(".")}</em></h2>
